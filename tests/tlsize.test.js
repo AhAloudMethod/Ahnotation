@@ -94,6 +94,41 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
   await p.click('#tlBtn'); await p.evaluate(() => window.dispatchEvent(new Event('resize'))); await p.waitForTimeout(200);
   check('評価グラフを消したときはつまみも隠れる', !(await p.locator('#tlGrip').isVisible()));
 
+  // 拡大表示を開いたまま高くしても、拡大表示の canvas の解像度が見た目の大きさに合う（なぞる位置と線がずれない）
+  await load({ ahann_tlH: null, ahann_tl: '1' });
+  await openZoom(); await p.waitForTimeout(200);
+  await drag(-150);
+  const czFit = await p.evaluate(() => { const c = document.querySelector('#curveZoom canvas'), d = window.devicePixelRatio || 1; return { bh: c.height, ch: Math.round(c.getBoundingClientRect().height * d) }; });
+  check('拡大表示を開いたまま高くしても canvas の解像度が合う', Math.abs(czFit.bh - czFit.ch) <= 1, JSON.stringify(czFit));
+  await p.evaluate(() => AH._.curveZoomClose());
+
+  // つまみをクリックしただけ・ダブルクリックでは、保存した高さを上書きせず、余分なログも残さない
+  await load({ ahann_tlH: '300' });
+  await p.setViewportSize({ width: 1366, height: 520 }); await p.waitForTimeout(400);
+  const nLog = () => p.evaluate(() => AH.S.log.filter(l => l.type === 'tl_height').length);
+  const n0 = await nLog();
+  await p.click('#tlGrip'); await p.waitForTimeout(300);
+  check('クリックだけでは保存した高さを変えない', await saved() === '300', await saved());
+  check('クリックだけではログを残さない', await nLog() === n0, `${await nLog()} / ${n0}`);
+  await p.dblclick('#tlGrip'); await p.waitForTimeout(300);
+  check('ダブルクリックのログは reset の 1 行だけ', await nLog() === n0 + 1, `${await nLog()} / ${n0}`);
+  await p.setViewportSize({ width: 1366, height: 900 }); await p.waitForTimeout(300);
+
+  // 動画を別ウィンドウに出し、幅 900 px 以下にしても、保存した高さを保つ
+  await load({ ahann_tlH: '300' });
+  await p.setViewportSize({ width: 800, height: 900 });
+  await p.evaluate(() => { document.body.classList.add('pip'); window.dispatchEvent(new Event('resize')); }); await p.waitForTimeout(500);
+  check('別ウィンドウで幅が狭くても保存した高さを保つ', Math.abs(await h() - 300) <= 2, String(await h()));
+  await drag(-50);
+  check('別ウィンドウで幅が狭くても上へ動かすと高くなる', Math.abs(await h() - 350) <= 2, String(await h()));
+  await p.setViewportSize({ width: 1366, height: 900 });
+
+  // 評価グラフを消したまま拡大表示を開いても、上限が効く
+  await load({ ahann_tlH: null, ahann_tl: '0' });
+  await openZoom(); await p.waitForTimeout(200);
+  await drag(-2000);
+  check('評価グラフを消して拡大表示を開いても動画の行は 120 px より小さくならない', await row0() >= 119.5, String(await row0()));
+
   console.log('ERRORS:', errs.length ? errs.join(' | ') : 'none');
   await browser.close();
 })();

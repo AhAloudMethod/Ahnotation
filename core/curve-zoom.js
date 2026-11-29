@@ -35,6 +35,8 @@
     cv.addEventListener('pointermove', move);
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     window.addEventListener('resize', () => { if (z) { g = _.fitCanvas(cv); draw(); } });
+    // 評価グラフの欄の高さを変えたとき（core/tl-size.js）は window の resize が来ないので、canvas の大きさの変化を見て合わせ直す
+    if (window.ResizeObserver) new ResizeObserver(() => { if (z) { g = _.fitCanvas(cv); draw(); } }).observe(cv);
     // Esc で閉じ、R でこの区間を再生する（ほかのキーは今までどおり。D・T・Q・W・E の入れ方と形のキーも効く）
     document.addEventListener('keydown', e => {
       if (!z) return;

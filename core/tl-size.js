@@ -6,14 +6,17 @@
   const { $, tl, clamp, addLog } = _;
   const MIN_H = 160, MIN_ROW = 120, F0_H = 56, KEY = 'ahann_tlH';
   const grip = $('tlGrip');
-  const hidden = () => document.body.classList.contains('noTl');
+  // 評価グラフの欄が出ていない。評価グラフを消していても、拡大の入力欄を開いている間は欄が出る（style.css）
+  const hidden = () => tl.parentElement.offsetParent === null;
 
   const bodyH = () => tl.clientHeight - (document.body.classList.contains('f0') ? F0_H : 0);
   // 上限：今の高さに、動画の行の 120 px を超える分を足した高さ。行の高さは今の高さを含んだ値なので、続けて当てても動かない
   function tlHeightMax() {
     if (hidden()) return Infinity;
     const rows = getComputedStyle(document.querySelector('main')).gridTemplateRows.split(' ').map(parseFloat);
-    const fr = rows[window.innerWidth <= 900 ? 1 : 0];
+    // 1fr の行：幅 900 px 以下の 1 列表示では 2 行目（右の欄）。別ウィンドウのときは幅に関係なく 1 行目（style.css の body.pip main）
+    const narrow = window.innerWidth <= 900 && !document.body.classList.contains('pip');
+    const fr = rows[narrow ? 1 : 0];
     return Number.isFinite(fr) ? Math.max(MIN_H, bodyH() + fr - MIN_ROW) : Infinity;
   }
   function saved() {
@@ -35,12 +38,16 @@
     if (e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
     grip.setPointerCapture(e.pointerId); grip.classList.add('drag');
-    drag = { y0: e.clientY, h0: bodyH(), want: bodyH() };
+    drag = { y0: e.clientY, h0: bodyH(), want: bodyH(), moved: false };
   });
-  grip.addEventListener('pointermove', e => { if (drag) apply(drag.want = drag.h0 + (drag.y0 - e.clientY)); });
+  grip.addEventListener('pointermove', e => {
+    if (!drag || (!drag.moved && Math.abs(e.clientY - drag.y0) < 2)) return;
+    drag.moved = true; apply(drag.want = drag.h0 + (drag.y0 - e.clientY));
+  });
   const up = () => {
     if (!drag) return;
-    drag = null; grip.classList.remove('drag');
+    const moved = drag.moved; drag = null; grip.classList.remove('drag');
+    if (!moved) return;   // クリック・ダブルクリックだけなら、保存した高さ（画面に合わせて縮めている値）を上書きしない
     const px = bodyH(); store(px); addLog('tl_height', { value: String(px) });
   };
   grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
