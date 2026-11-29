@@ -95,9 +95,13 @@ body[data-side=narrow]{--side:240px} body[data-side=wide]{--side:340px}
 .tl .tlToggle{position:absolute;top:3px;left:6px;z-index:2;font-size:11px;padding:1px 22px 1px 8px !important}
 .tl .tlToggle::before{top:50%;bottom:auto;right:8px;transform:translateY(-50%);font-size:9px}
 .tl .tlToggle.on{background:var(--f0);border-color:var(--f0);color:#fff}
-#tl{width:100%;height:160px;display:block;cursor:pointer}
+#tl{width:100%;height:var(--tlH,160px);display:block;cursor:pointer}
+/* 評価グラフの高さを変えるつまみ（core/tl-size.js）。枠の上の縁にまたがり、上半分は行の間の隙間に出す。拡大の入力欄より上に置く */
+.tl #tlGrip{position:absolute;top:-7px;left:50%;width:72px;height:12px;margin-left:-36px;z-index:6;cursor:ns-resize;touch-action:none}
+.tl #tlGrip::before{content:'';position:absolute;left:16px;right:16px;top:4px;height:4px;border-radius:2px;background:var(--line)}
+.tl #tlGrip:hover::before,.tl #tlGrip.drag::before{background:var(--val)}
 body.noTl .tl{display:none}
-body.f0 #tl{height:216px}
+body.f0 #tl{height:calc(var(--tlH,160px) + 56px)}
 /* 今の F0（ツールの列の上） */
 .f0Now{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 10px;margin-bottom:8px;font-variant-numeric:tabular-nums}
 .f0Now .f0Lab{font-size:12px;color:var(--muted)}
@@ -109,8 +113,8 @@ body.f0 #tl{height:216px}
 /* 動画を別ウィンドウで表示中：動画欄を外し、ツールに画面を使う */
 body.pip main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:"side" "under" "tl"}
 /* 動画の欄が空くので、評価グラフを高くする（F0 の欄はその下に 56 px 足す） */
-body.pip #tl{height:clamp(160px,34vh,380px)}
-body.pip.f0 #tl{height:calc(clamp(160px,34vh,380px) + 56px)}
+body.pip #tl{height:var(--tlH,clamp(160px,34vh,380px))}
+body.pip.f0 #tl{height:calc(var(--tlH,clamp(160px,34vh,380px)) + 56px)}
 body.pip .stage{position:fixed;right:16px;bottom:16px;width:0;height:0;background:none;z-index:20}
 body.pip .stage video{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
 body.pip .stage .empty{display:none}

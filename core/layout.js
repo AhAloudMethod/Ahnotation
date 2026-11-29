@@ -89,7 +89,7 @@
     st.style.width = Math.floor(w) + 'px'; st.style.height = Math.floor(w / ar) + 'px';
   }
 
-  function resize() { fitStage(); fitTools(); fitCanvas(tl); if (_.M && _.M.resize) _.M.resize(); refresh(); }
+  function resize() { if (_.fitTlHeight) _.fitTlHeight(); fitStage(); fitTools(); fitCanvas(tl); if (_.M && _.M.resize) _.M.resize(); refresh(); }
   window.addEventListener('resize', resize);
   // 区間方式の欄（Excel の表など）や評価グラフの高さが変わると、動画の欄に使える高さも変わる。合わせ直さないと動画が表に重なる
   if (window.ResizeObserver) {

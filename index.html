@@ -194,7 +194,7 @@ try { var t = localStorage.getItem('ahann_theme'); if (t === 'light' || t === 'd
     </div>
     <div id="panel"></div>
   </div>
-  <div class="tl"><button id="voicedBtn" type="button" class="tlToggle" title="発声の区間（声のある所）を評価グラフに薄い色で出す（H キー）" data-key="H">発声</button><canvas id="tl" tabindex="0" aria-label="タイムライン。クリックでその時刻に移動"></canvas></div>
+  <div class="tl"><div id="tlGrip" title="ドラッグで評価グラフの高さを変える（ダブルクリックで元に戻す）"></div><button id="voicedBtn" type="button" class="tlToggle" title="発声の区間（声のある所）を評価グラフに薄い色で出す（H キー）" data-key="H">発声</button><canvas id="tl" tabindex="0" aria-label="タイムライン。クリックでその時刻に移動"></canvas></div>
 </main>
 
 <!-- 共通部分（core/）：読み込み順に依存する。最初が state.js、最後が init.js（公開 API AH.* を作る） -->
@@ -223,6 +223,7 @@ try { var t = localStorage.getItem('ahann_theme'); if (t === 'light' || t === 'd
 <script src="core/import.js"></script>
 <script src="core/layout.js"></script>
 <script src="core/page-zoom.js"></script>
+<script src="core/tl-size.js"></script>
 <script src="core/guide.js"></script>
 <script src="core/vwin.js"></script>
 <script src="core/colors.js"></script>
