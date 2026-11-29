@@ -121,7 +121,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     await p.close();
   }
 
-  // 3. 連続値・上下限あり（FEELTRACE）：区間の平均（小数 3 桁）と 9 段階への丸め。列の表記はカウントアップ
+  // 3. 小数の方式・上下限あり（FEELTRACE）：区間の平均（小数 3 桁）と 9 段階への丸め。列の表記はカウントアップ
   {
     const p = await open('feeltrace');
     await setRange(p, { start: 0, bin: 2, count: 3, target: 6, label: 'elapsed' });
@@ -138,12 +138,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       const mv = mean('v', a, b).toFixed(3), ma = mean('a', a, b).toFixed(3);
       want.push([String(s), ['0:00', '0:02', '0:04'][s], a.toFixed(3), b.toFixed(3), mv, ma, String(Math.round(+mv)), String(Math.round(+ma))]);
     });
-    check('_bins.csv（連続値）：平均と 9 段階への丸め', same(bins, want), JSON.stringify(bins));
-    check('_bins.csv（連続値）：区間 0〜2 は (5×60＋6.5×60)/120＝5.750 → 6、区間 2〜4 の 6.500 は 7 に上げる', same(bins[1].slice(4), ['5.750', '5.000', '6', '5']) && same(bins[2].slice(4, 8), ['6.500', '6.500', '7', '7']), JSON.stringify(bins.slice(1, 3)));
+    check('_bins.csv（小数）：平均と 9 段階への丸め', same(bins, want), JSON.stringify(bins));
+    check('_bins.csv（小数）：区間 0〜2 は (5×60＋6.5×60)/120＝5.750 → 6、区間 2〜4 の 6.500 は 7 に上げる', same(bins[1].slice(4), ['5.750', '5.000', '6', '5']) && same(bins[2].slice(4, 8), ['6.500', '6.500', '7', '7']), JSON.stringify(bins.slice(1, 3)));
     await p.close();
   }
 
-  // 4. 連続値・上下限なし（RankTrace）：平均だけ（丸めの列なし）。回した軸でも _bins に VA の列は付かず、_60hz には付く
+  // 4. 小数の方式・上下限なし（RankTrace）：平均だけ（丸めの列なし）。回した軸でも _bins に VA の列は付かず、_60hz には付く
   {
     const p = await open('ranktrace');
     await setRange(p, { start: 0, bin: 2, count: 2, target: 4, label: 'countdown' });

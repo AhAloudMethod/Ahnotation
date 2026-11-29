@@ -1,4 +1,4 @@
-// カスタム条件の回帰：軌跡は実際に評価した範囲だけ・値の刻み（連続／離散）・1軸のときの固定・AffectRank のプリセット・Excel（セル）の区切りと連続値、と変化ボタン
+// カスタム条件の回帰：軌跡は実際に評価した範囲だけ・値の刻み（連続／離散）・1軸のときの固定・AffectRank のプリセット・Excel（セル）の区切りと小数、と変化ボタン
 const { chromium } = require('playwright-core');
 const { URL, VID, BROWSER } = require('./_env');
 const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
@@ -177,7 +177,7 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await pick(p, '区切り', 'self');
     const nvGone = await p.evaluate(() => !document.querySelector('.nvBox'));
     check('カスタム（Excel）：1秒固定で「発声なし」のボタンを出し、選んだ区間を 0 にする（もう一度で空欄。ほかの区切りでは出さない）', nvShown && JSON.stringify(nvOn.c) === '[0,0]' && nvOn.on && /対象/.test(nvOn.tgt) && nvOn.log && JSON.stringify(nvOff) === '[null,null]' && nvGone, JSON.stringify({ nvShown, nvOn, nvOff, nvGone }));
-    // 値「連続値」：セルに小数（小数第1位まで）が入り、確定のときに 1〜9 の外を弾く。全角の数字も入る
+    // 値「小数」：セルに小数（小数第1位まで）が入り、確定のときに 1〜9 の外を弾く。全角の数字も入る
     await pick(p, '値', 'real');
     const realTb = await p.evaluate(() => ({ values: AH.S.meta.options.values, real: !!document.querySelector('table.xl.real'), int: AH.mode.isInteger() }));
     await p.click('input[data-ax=v][data-s="0"]'); await p.keyboard.press('ControlOrMeta+a');
@@ -186,7 +186,7 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.keyboard.type('9.5'); await p.keyboard.press('Enter');
     await p.keyboard.type('0.5'); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
     const rc = await p.evaluate(() => ['v', 'a'].map(ax => [0, 1].map(i => AH.S.data.cells[ax][i] ?? null)));
-    check('Excel＋連続値：小数が入り（全角も可）、1〜9 の外は入らない', realTb.values === 'real' && realTb.real && !realTb.int && JSON.stringify(rc) === '[[7.2,null],[3.5,null]]', JSON.stringify({ realTb, rc }));
+    check('Excel＋小数：小数が入り（全角も可）、1〜9 の外は入らない', realTb.values === 'real' && realTb.real && !realTb.int && JSON.stringify(rc) === '[[7.2,null],[3.5,null]]', JSON.stringify({ realTb, rc }));
     // 数字を 2 つ続けて打つと小数で確定する（5、3 → 5.3）。1 つだけなら Enter で整数
     await p.click('input[data-ax=v][data-s="2"]'); await p.keyboard.type('53');
     const two = await p.evaluate(() => [AH.S.data.cells.v[2], document.activeElement.value]);
@@ -194,7 +194,7 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.click('input[data-ax=v][data-s="4"]'); await p.keyboard.type('05'); await p.waitForTimeout(450);
     const one = await p.evaluate(() => [AH.S.data.cells.v[3], AH.S.data.cells.v[4] ?? null]);
     await p.keyboard.press('Escape');
-    check('Excel＋連続値：数字を 2 つ続けて打つと小数（5.3）で確定し、1 つなら整数、0 から始まる 2 桁は入らない', JSON.stringify(two) === '[5.3,"5.3"]' && JSON.stringify(one) === '[7,null]', JSON.stringify({ two, one }));
+    check('Excel＋小数：数字を 2 つ続けて打つと小数（5.3）で確定し、1 つなら整数、0 から始まる 2 桁は入らない', JSON.stringify(two) === '[5.3,"5.3"]' && JSON.stringify(one) === '[7,null]', JSON.stringify({ two, one }));
     // 1軸：その軸の行だけ
     await pick(p, '次元', 'a');
     const ax1 = await p.evaluate(() => [...document.querySelectorAll('table.xl input[data-s="0"]')].map(i => i.dataset.ax));

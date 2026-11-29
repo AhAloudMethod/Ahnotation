@@ -40,7 +40,7 @@
       const smp = [];
       for (let k = 0; k <= N; k++) { const t = k / FPS, x = valueAt('v', t), y = valueAt('a', t); smp.push(rot ? [k, t.toFixed(4), x, y, ...vaCols(x, y)] : [k, t.toFixed(4), x, y]); }
       out('_60hz.csv', rot ? ['frame', 't', 'valence', 'arousal', 'va_valence', 'va_arousal'] : ['frame', 't', 'valence', 'arousal'], smp);
-      // 区間系列。整数値の方式：各区間で最も長く続いた値（同数なら先）。連続値：各区間の平均（有界なら9段階丸めも）
+      // 区間系列。整数値の方式：各区間で最も長く続いた値（同数なら先）。小数の方式：各区間の平均（有界なら9段階丸めも）
       const rows = [];
       for (let s = 0; s < n; s++) {
         const k0 = Math.round(binStart(s) * FPS), k1 = Math.min(Math.round(_.binEnd(s) * FPS), N + 1);

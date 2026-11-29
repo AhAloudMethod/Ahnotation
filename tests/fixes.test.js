@@ -117,7 +117,7 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.evaluate(() => localStorage.clear()); await p.close();
   }
 
-  // 6. Excel：0（発声なし）を入れられる。9 段階でも連続値でも入り、0.5 のような 0 台の小数は入らない
+  // 6. Excel：0（発声なし）を入れられる。整数でも小数でも入り、0.5 のような 0 台の小数は入らない
   {
     const p = await open('excel');
     await p.click('input[data-ax=v][data-s="0"]'); await p.keyboard.type('0');

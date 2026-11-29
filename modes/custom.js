@@ -331,7 +331,7 @@
     curveTarget: () => AH.ui.cellSec(), curveSelect: s => AH.ui.setCellSec(s),   // パネルのボタンの対象の区間（グラフで示し、グラフで押して選ぶ。core/timeline.js）
     get unbounded() { return o().time === 'cont' && rel(); },
     get graphCuts() { return xl() && o().cuts === 'self'; },   // Excel で自分で区切るときだけ、評価グラフの右クリック（と C キー）で区切りを編集する
-    get decimals() { return xl() ? 1 : 2; },   // Excel の連続値は小数第1位まで（グラフでの編集も。区間内で変化の変化の区間は連続の方式と同じ）
+    get decimals() { return xl() ? 1 : 2; },   // Excel の小数は小数第1位まで（グラフでの編集も。区間内で変化の変化の区間は連続の方式と同じ）
     selfCuts: () => xl() && o().cuts === 'self',
     cutsMode: () => (xl() ? o().cuts : null),   // 実験モードで評価区間を当てるときに使う（core/experiment.js）   // 自分で区切る：実験モードでも参加者が区切れる
     isInteger: () => o().values === 'int',

@@ -181,7 +181,7 @@
     addLog('curve_mark', { axis: done.join(''), value: 'on', detail: 'bin ' + s });
     _.refresh(); return true;
   }
-  // 一定に戻す：区間の平均を、普通のセルの刻み（9 段階なら整数、連続値なら小数第 1 位）に丸めた値にする。入れていない区間は空欄、発声なしは 0。
+  // 一定に戻す：区間の平均を、普通のセルの刻み（整数なら整数、小数なら小数第 1 位）に丸めた値にする。入れていない区間は空欄、発声なしは 0。
   // 曲線は取っておく（keep）
   function unmark(s, axes) {
     if (!on() || _.reviewing() || s < 0 || s >= nSec() || _.novoiceLocked(s)) return false;   // 発声なしの事前設定の区間は変えない

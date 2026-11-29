@@ -204,7 +204,7 @@
     const t = G.tOf(ev.clientX - r.left);
     let v = L.vOf(clamp(ev.clientY - r.top, L.y0, L.y1));
     if (!(_.M && _.M.unbounded)) v = clamp(v, 1, 9);
-    v = edit.series && model() === 'table' ? r2(v) : isInt() ? Math.round(v) : _.M && _.M.decimals === 1 ? Math.round(v * 10) / 10 : r2(v);   // Excel の連続値は小数第1位まで（変化の区間は連続の方式と同じ）
+    v = edit.series && model() === 'table' ? r2(v) : isInt() ? Math.round(v) : _.M && _.M.decimals === 1 ? Math.round(v * 10) / 10 : r2(v);   // Excel の小数は小数第1位まで（変化の区間は連続の方式と同じ）
     if (!edit.series) {
       const s = binAt(t); if (s < 0 || s >= nSec() || _.curveIsCurve(edit.axis, s) || _.novoiceLocked(s)) return;   // 変化の区間のセルは、セルの値で上書きしない
       if (S.data.cells[edit.axis][s] !== v) { if (!edit.changed) pushUndo(edit.before); edit.changed = true; S.data.cells[edit.axis][s] = v; edit.bins.add(s); }
