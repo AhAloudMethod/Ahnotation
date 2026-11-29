@@ -24,7 +24,7 @@ html[data-axes="pana"]{--axv:var(--aro); --axa:var(--val)}
 html,body{margin:0;background:var(--bg);color:var(--ink);
   font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:15px;line-height:1.5}
 /* 画面全体を1画面に収める：ヘッダー（1段）＋ main（残りの高さ）。ページはスクロールしない */
-html,body{height:100%}
+html,body{height:100%;touch-action:pan-x pan-y}
 body{display:flex;flex-direction:column;overflow:hidden}
 header{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--panel);font-size:14px;position:relative;z-index:15}
 header h1{font-size:14px;font-weight:700;margin:0 4px 0 0;white-space:nowrap}
