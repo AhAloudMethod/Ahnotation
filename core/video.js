@@ -75,19 +75,37 @@
     if (!S.data || !confirm(_.mod('この動画・方式の評価の値をすべて消して、初期値に戻します（Ctrl+Z で戻せます）。よろしいですか？'))) return;
     _.resetData();
   });
-  // 動画のシークバー（評価グラフを閉じているときに出す）。ドラッグ中は表示を動かさない。
-  // 離したら Enter・Space・←→ がツールに届くようにフォーカスを外す（位置が変わらないクリックでは change が来ないので pointerup でも外す）
-  const seekRange = $('seekRange');
+  // 動画のシークバー（評価グラフを閉じているときに出す）。評価の区間を区切って並べ、今の区間を色で示し、再生位置は縦の線で示す。
+  // クリック・ドラッグでその時刻へ移る。canvas なのでフォーカスを取らず、Enter・Space・←→ はそのままツールに届く
+  const sc = $('seekCanvas');
   let seekDrag = false;
-  seekRange.addEventListener('pointerdown', () => { seekDrag = true; });
-  seekRange.addEventListener('input', () => seekTo(+seekRange.value));
-  seekRange.addEventListener('change', () => { seekDrag = false; seekRange.blur(); refresh(); });
-  document.addEventListener('pointerup', () => { if (!seekDrag) return; seekDrag = false; seekRange.blur(); refresh(); });
+  const seekT = e => { const r = sc.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * (S.meta.duration || 0); };
+  sc.addEventListener('pointerdown', e => {
+    if (!S.meta.duration || e.button !== 0) return;
+    seekDrag = true; sc.setPointerCapture(e.pointerId); seekTo(seekT(e));
+  });
+  sc.addEventListener('pointermove', e => { if (seekDrag) seekTo(seekT(e)); });
+  const seekEnd = () => { if (!seekDrag) return; seekDrag = false; refresh(); };
+  sc.addEventListener('pointerup', seekEnd); sc.addEventListener('pointercancel', seekEnd);
   function syncSeekBar() {
-    const d = S.meta.duration || 0;
-    seekRange.disabled = !d;
-    if (seekDrag || !d) return;
-    seekRange.max = d; seekRange.value = seekTarget();
+    if (!sc.offsetWidth) return;   // 隠れているとき（評価グラフを開いている）は描かない
+    const dpr = window.devicePixelRatio || 1, W = Math.round(sc.clientWidth * dpr), H = Math.round(sc.clientHeight * dpr);
+    if (sc.width !== W || sc.height !== H) { sc.width = W; sc.height = H; }
+    const g = sc.getContext('2d'), cs = getComputedStyle(document.body), col = k => cs.getPropertyValue(k).trim();
+    g.clearRect(0, 0, W, H);
+    const d = S.meta.duration || 0, x = t => d ? t / d * W : 0;
+    const y0 = Math.round(H * 0.2), bh = H - 2 * y0;
+    g.fillStyle = col('--line'); g.fillRect(0, y0, W, bh);   // 動画全体（評価区間の外）
+    if (!d) return;
+    const t = seekTarget(), n = _.nSec(), cur = _.binAt(t);
+    const gap = Math.max(1, Math.round(dpr));
+    for (let s = 0; s < n; s++) {
+      const a = x(_.binStart(s)), b = x(Math.min(_.binEnd(s), d));
+      g.fillStyle = s === cur ? col('--val') : col('--panel');
+      g.fillRect(a, y0, Math.max(1, b - a - gap), bh);
+    }
+    const lw = Math.max(2, Math.round(2 * dpr));   // 再生位置の線（両端でも切れないように内側へ寄せる）
+    g.fillStyle = col('--ink'); g.fillRect(clamp(Math.round(x(t) - lw / 2), 0, W - lw), 0, lw, H);
   }
   $('graphEdit').addEventListener('change', e => { addLog('graph_edit', { value: e.target.checked }); e.target.blur(); });
 

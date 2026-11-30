@@ -104,7 +104,7 @@ body.noTl .tl{display:none}
 /* 動画のシークバー：評価グラフを閉じているときだけ動画の下に出す（グラフを開いているときはグラフでシークする）。
    動画の行は動画より高いことが多いので、同じ欄に重ね、上の余白を動画の高さにする（core/layout.js の fitStage） */
 .seekBar{grid-area:stage;justify-self:center;align-self:start;width:100%;min-width:0;display:none}
-.seekBar input{width:100%;margin:0;display:block;accent-color:var(--val);cursor:pointer}
+#seekCanvas{width:100%;height:18px;display:block;cursor:pointer;touch-action:none}
 body.noTl .seekBar{display:block}
 @media (max-width:900px){body.noTl main{grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"stage" "seek" "side" "under" "tl"} .seekBar{grid-area:seek}}
 body.noTl.pip main{grid-template-rows:minmax(0,1fr) auto auto auto;grid-template-areas:"side" "under" "tl" "seek"}
