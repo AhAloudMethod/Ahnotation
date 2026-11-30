@@ -177,6 +177,10 @@ id は `modes/` のファイル名である．一覧が古い可能性がある�
    - Pages の版は main に push すると変わる．実験の期間中は `tlx/nasatlx-ja.html` を変えないよう報告で伝える．実験用 PC にインターネットが要ることも伝える．
    - ボタンの文言（`label`）は参加者に見える．Raw TLX にするなどで名前を出したくなければ，「作業負荷のアンケート」のようにし，台本の台詞とそろえる．
    - 同梱の `nasatlx-ja.html` は，既定では一対比較（15 回）まで行う通常の NASA-TLX になる．Raw TLX（6 尺度の評定だけ）にするなら URL に `&raw=1` を足す．どちらにするかは聞き取りで確かめる．CSV の `variant` 列に `weighted` か `raw` が入り，`raw_tlx` 列（6 尺度の単純平均）はどちらでも入る．
+6. SUS も同じく，同梱の版（`sus/sus-ja.html`．日本語訳 SUS rev1 の紙の表をそのまま写したもの）を GitHub Pages の URL で開く．NASA-TLX と同じ注意（`name={name}` を省かない，期間中は変えない，インターネットが要る）が当てはまる．
+   `{ "url": "https://ahaloudmethod.github.io/Ahnotation/sus/sus-ja.html?pid={pid}&trial={trial}&cond={condition}&name={name}&target=評価方式", "label": "SUS に答える" }`
+   - `target` は訳の下線部（「この支援機器」）を置き換える評価の対象の呼び方である（無ければ「システム」）．何と呼ぶかはユーザに聞く．
+   - 結果の CSV（`<ID>_t<試行2桁>_sus.csv`．`sus_01`〜`sus_10` と `sus_score`）は NASA-TLX と同じく回収ツールが `データ/<ID>/sus/` へ集め，表にまとめると `sus.csv` になる．`5_アンケートを分析する.bat` が読む．
 
 ## 条件名の振り方
 

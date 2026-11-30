@@ -140,3 +140,21 @@ def test_config_file(tmp_path):
     assert not (out / 'tlx_items.csv').exists()
     az.main([str(exp), '--scales', 'tlx'])   # 引数が優先
     assert (out / 'tlx_items.csv').exists() and not (out / 'sus_items.csv').exists()
+
+
+def test_sus_from_url_csv(tmp_path):
+    """URL で開いた SUS（全員分/sus.csv．1 行 1 回答）も画面の中の SUS と同じに分析する．"""
+    exp = write(tmp_path, [r for r in dataset() if r[7] == 'raw-tlx'])   # 画面の中の SUS は無い
+    head = ['participant', 'pid', 'trial', 'condition', 'mode', 'video', 'name', 'start_iso', 'end_iso'] + az.SUS_ITEMS + ['sus_score']
+    rows = []
+    for i in range(6):
+        p = f'P0{i + 1}'
+        rows.append([p, p, '2', 'Excel', 'excel', 'v.mp4', 'x', '', ''] + [str(v) for v in BASE] + ['85'])
+        rows.append([p, p, '4', 'DARMA', 'darma', 'v.mp4', 'x', '', ''] + [str(v) for v in BASE] + ['99'])   # 保存された得点が違う
+    with open(exp / 'データ' / '全員分' / 'sus.csv', 'w', newline='', encoding='utf-8-sig') as f:
+        csv.writer(f).writerows([head] + rows)
+    out, notes = az.run(exp, ['sus'], GROUPS, None, None)
+    sus = pd.read_csv(out / 'sus_items.csv', encoding='utf-8-sig')
+    assert len(sus) == 12 and (sus['sus_score'] == 85).all() and (sus['survey'] == 'sus（URL）').all()
+    assert sum('sus_score（99' in n for n in notes.items) == 6
+    assert 'sus.csv' in (out / 'report.txt').read_text(encoding='utf-8-sig')

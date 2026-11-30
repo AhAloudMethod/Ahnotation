@@ -1,7 +1,7 @@
 """画面の中のアンケート（SUS・NASA-TLX）を条件ごとに比べる．
 
 入力は 2_全員終わったら_表にまとめる.bat が作る データ/全員分/survey.csv（1 行 1 設問）と，
-URL で開いた NASA-TLX の データ/全員分/tlx.csv（あれば）である．練習の試行の回答は使わない．
+URL で開いた NASA-TLX・SUS の データ/全員分/tlx.csv・sus.csv（あれば）である．練習の試行の回答は使わない．
 SUS と NASA-TLX は --scales で片方だけを分析できる．
 
 出力（既定は <実験フォルダ>/データ/分析/アンケート/．毎回作り直す）：
@@ -72,14 +72,14 @@ class Notes:
 
 # ---------- 読み込み ----------
 
-def find_inputs(target: Path) -> tuple[Path | None, Path | None, Path]:
-    """実験フォルダか survey.csv から，survey.csv・tlx.csv と既定の出力先を決める．"""
+def find_inputs(target: Path) -> tuple[Path | None, Path | None, Path | None, Path]:
+    """実験フォルダか survey.csv から，survey.csv・tlx.csv・sus.csv と既定の出力先を決める．"""
+    def have(p: Path) -> Path | None:
+        return p if p.exists() else None
     if target.is_file():
-        tlx = target.with_name('tlx.csv')
-        return target, (tlx if tlx.exists() else None), target.parent / 'アンケートの分析'
+        return target, have(target.with_name('tlx.csv')), have(target.with_name('sus.csv')), target.parent / 'アンケートの分析'
     base = target / 'データ' / '全員分'
-    survey, tlx = base / 'survey.csv', base / 'tlx.csv'
-    return (survey if survey.exists() else None), (tlx if tlx.exists() else None), target / 'データ' / '分析' / 'アンケート'
+    return have(base / 'survey.csv'), have(base / 'tlx.csv'), have(base / 'sus.csv'), target / 'データ' / '分析' / 'アンケート'
 
 
 def read_csv(path: Path) -> pd.DataFrame:
@@ -117,10 +117,24 @@ def sus_score(row: pd.Series) -> float:
     return total * 2.5
 
 
-def load_sus(survey: pd.DataFrame, notes: Notes) -> pd.DataFrame:
-    wide = wide_answers(survey, SUS_ITEMS + ['sus_score'])
-    if wide.empty:
-        return wide
+def load_sus(survey: pd.DataFrame | None, sus_csv: pd.DataFrame | None, notes: Notes) -> pd.DataFrame:
+    """画面の中の SUS（survey.csv）と URL で開いた SUS（sus.csv）を同じ形にする．"""
+    cols = SUS_ITEMS + ['sus_score']
+    parts = []
+    if survey is not None:
+        w = wide_answers(survey, cols)
+        if not w.empty:
+            parts.append(w)
+    if sus_csv is not None and not sus_csv.empty:
+        t = not_practice(sus_csv).copy()
+        for c in cols:
+            if c not in t.columns:
+                t[c] = ''
+        t['survey'] = 'sus（URL）'
+        parts.append(t[['participant', 'trial', 'condition', 'survey'] + cols])
+    if not parts:
+        return pd.DataFrame()
+    wide = pd.concat(parts, ignore_index=True)
     for q in SUS_ITEMS + ['sus_score']:
         wide[q] = to_num(wide[q])
     recomputed = wide.apply(sus_score, axis=1)
@@ -292,16 +306,17 @@ def write_csv(df: pd.DataFrame, path: Path) -> None:
 def run(target: Path, scales: list[str], groups: dict[str, str], order: list[str] | None, out: Path | None) -> tuple[Path, Notes]:
     notes = Notes()
     target = target.resolve()
-    survey_path, tlx_path, default_out = find_inputs(target)
+    survey_path, tlx_path, sus_path, default_out = find_inputs(target)
     out = out or default_out
-    if survey_path is None and tlx_path is None:
+    if survey_path is None and tlx_path is None and sus_path is None:
         raise SystemExit(f'回答の表がありません．先に 2_全員終わったら_表にまとめる.bat で データ/全員分/survey.csv を作ってください（{target}）')
     survey = not_practice(read_csv(survey_path)) if survey_path else None
     tlx_csv = read_csv(tlx_path) if tlx_path else None
+    sus_csv = read_csv(sus_path) if sus_path else None
 
     tables: dict[str, pd.DataFrame] = {}
     if 'sus' in scales:
-        tables['sus'] = apply_groups(load_sus(survey, notes) if survey is not None else pd.DataFrame(), groups, 'sus', notes)
+        tables['sus'] = apply_groups(load_sus(survey, sus_csv, notes), groups, 'sus', notes)
     if 'tlx' in scales:
         tables['tlx'] = apply_groups(load_tlx(survey, tlx_csv), groups, 'tlx', notes)
     for s, t in tables.items():
@@ -339,12 +354,12 @@ def run(target: Path, scales: list[str], groups: dict[str, str], order: list[str
         write_csv(desc, out / 'descriptives.csv')
     if not tests.empty:
         write_csv(tests, out / 'tests.csv')
-    (out / 'report.txt').write_text(report(desc, tests, notes, survey_path, tlx_path), encoding='utf-8-sig')
+    (out / 'report.txt').write_text(report(desc, tests, notes, survey_path, *(p for p in (tlx_path, sus_path) if p)), encoding='utf-8-sig')
     return out, notes
 
 
-def report(desc: pd.DataFrame, tests: pd.DataFrame, notes: Notes, survey_path, tlx_path) -> str:
-    lines = ['アンケートの分析', f'入力：{survey_path or "（survey.csv なし）"}' + (f'，{tlx_path}' if tlx_path else ''), '']
+def report(desc: pd.DataFrame, tests: pd.DataFrame, notes: Notes, survey_path, *more_paths) -> str:
+    lines = ['アンケートの分析', f'入力：{survey_path or "（survey.csv なし）"}' + ''.join(f'，{p}' for p in more_paths), '']
     for m in (desc['measure'].unique() if not desc.empty else []):
         lines.append(f'■ {m}')
         for _, r in desc[desc['measure'] == m].iterrows():

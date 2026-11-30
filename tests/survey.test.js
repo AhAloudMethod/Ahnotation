@@ -294,6 +294,20 @@ const BADFORM = makeFolder('survey_bad', {
   check('SUS：回答は sus_01〜sus_10 に生の値（設問の文つき）、sus_score に 0〜100 のスコア',
     sget('sus_01') === 5 && sget('sus_10') === 1 && sget('sus_score') === 80 && susRows.length === 11 && susRows.every(r => r[0] === 'sus' && r[4] && r[5])
     && susRows[0][3] === 'このシステムはしょっちゅう使いたくなるだろうと感じた．' && !(await p.evaluate(() => !document.getElementById('ahSurvey').hidden)), JSON.stringify(susRows.map(r => r.slice(1, 4))));
+  // ---- SUS の URL で開く版（GitHub Pages などで開く）：URL の参加者・試行・条件を結果に入れ、<pid>_t<試行2桁>_sus.csv を保存する
+  {
+    const sp = await ctx.newPage(); sp.on('pageerror', e => errs.push(e.message));
+    await sp.goto(new (require('url').URL)('sus/sus-ja.html?pid=P07&trial=3&cond=DARMA&name=exp&target=%E8%A9%95%E4%BE%A1%E6%96%B9%E5%BC%8F', URL).href);
+    const head = await sp.locator('#info').textContent();
+    for (const [k, r] of (await sp.locator('tbody tr').all()).entries()) await r.locator('td.v button').nth(SUSV[k] - 1).click();
+    const [dl] = await Promise.all([sp.waitForEvent('download'), sp.locator('#send').click()]);
+    const rows = csvRows(fs.readFileSync(await dl.path(), 'utf8').replace(/^﻿/, ''));
+    const col = c => rows[1][rows[0].indexOf(c)];
+    check('SUS（URL で開く版）：参加者・試行・条件を出し、<pid>_t<試行2桁>_sus.csv に 1 行で保存する（sus_score 入り）',
+      head.includes('参加者 P07') && dl.suggestedFilename() === 'P07_t03_sus.csv' && rows.length === 2 && col('pid') === 'P07' && col('trial') === '3' && col('condition') === 'DARMA' && col('name') === 'exp'
+      && col('sus_01') === '5' && col('sus_score') === '80' && (await sp.locator('.foot button').count()) === 2, JSON.stringify(rows));
+    await sp.close();
+  }
   check('SUS スコア：未回答は 3 とする（rev1 の算出法）', await p.evaluate(() => AH._.survey.susScore({ sus_01: 5 })[0][1] === 55));
 
   check('ページのエラーが無い', !errs.length, errs.join(' / '));

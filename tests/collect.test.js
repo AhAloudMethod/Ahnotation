@@ -620,6 +620,9 @@ function makeFile(file, size, mtime) {
   tlx('A02_t01_tlx.csv', { pid: 'A02', trial: 1, end: T(11, 11), raw: 30 });
   const dup = tlx('A02_t01_tlx (1).csv', { pid: 'A02', trial: 1, end: T(11, 11), raw: 30 });
   const nozip = tlx('B01_t01_tlx.csv', { pid: 'B01', trial: 1, end: T(11, 50) });
+  // URL で開いた SUS（sus/sus-ja.html）の CSV も同じ名前の決まり（<ID>_t<試行>_sus.csv）で集める
+  const susF = path.join(dl, 'A01_t02_sus.csv');
+  fs.writeFileSync(susF, '﻿pid,trial,condition,mode,video,name,start_iso,end_iso,sus_01,sus_02,sus_03,sus_04,sus_05,sus_06,sus_07,sus_08,sus_09,sus_10,sus_score\n' + `A01,2,PANAS,panas,b.mp4,exp3,${iso(T(10, 41))},${iso(T(10, 42))},5,1,4,2,3,3,4,2,5,1,80\n`);
   const plan = planCollect(exp, loadConfig(exp));
   const mv = plan.people.flatMap(p => p.moves.map(m => ({ ...m, pid: p.pid })));
   const at = src => mv.find(m => path.resolve(m.src) === path.resolve(src));
@@ -629,10 +632,13 @@ function makeFile(file, size, mtime) {
   check('NASA-TLX：「 (1)」の重複も移す', at(dup) && at(dup).pid === 'A02');
   check('NASA-TLX：name 列が別の実験なら移さない', !at(other));
   check('NASA-TLX：zip の無い参加者のものは移さない', !at(nozip));
+  check('SUS：名前の ID で振り分け，sus/ へ移す', at(susF) && at(susF).pid === 'A01' && /データ[\\/]A01[\\/]sus[\\/]A01_t02_sus\.csv$/.test(at(susF).dst) && at(susF).kind === 'sus' && at(susF).role === 'SUS', JSON.stringify(at(susF)));
   const r = runCollect(exp, plan);
   check('NASA-TLX：集める', r.failed === null && fs.existsSync(path.join(exp, 'データ', 'A01', 'tlx', 'A01_t02_tlx.csv')) && !fs.existsSync(a1last), JSON.stringify(r));
   const a = aggregate(exp), rows = csvParse(fs.readFileSync(path.join(exp, 'データ', '全員分', 'tlx.csv'), 'utf8'));
   check('NASA-TLX：全員分/tlx.csv に 1 試行 1 行でまとめる', rows[0][0] === 'participant' && rows.length === 4 && rows.filter(x => x[0] === 'A02').length === 1 && rows.slice(1).map(x => `${x[0]}:${x[rows[0].indexOf('trial')]}`).join() === 'A01:1,A01:2,A02:1', JSON.stringify(rows));
+  const srows = csvParse(fs.readFileSync(path.join(exp, 'データ', '全員分', 'sus.csv'), 'utf8'));
+  check('SUS：全員分/sus.csv にまとめる', srows[0][0] === 'participant' && srows.length === 2 && srows[1][0] === 'A01' && srows[1][srows[0].indexOf('sus_score')] === '80', JSON.stringify(srows));
   check('NASA-TLX：重複は除いて一覧に出す', a.skipped.some(s => s.includes('A02_t01_tlx (1).csv')), JSON.stringify(a.skipped));
   tlx('A01_t04_tlx.csv', { pid: 'A01', trial: 4, end: T(12, 0) });
   const later = planCollect(exp, loadConfig(exp));

@@ -1,10 +1,14 @@
 <!doctype html>
 <!--
-  SUS（日本語訳 SUS rev1）．紙の質問紙（インタラクション2027/ＳＵＳrev1.pdf）の表をそのまま画面にした版．
-  数字を押すと○で囲む．アノテーションツールの画面の中（core/survey.js）に embed=1 で埋め込み，
-  答え終わると親の画面へ postMessage({ type: 'ahnotation-sus', head, row, titles }) で渡す．スコアは親（core/survey.js）が出す．
-   - target=…：訳の下線部（「支援機器」）を置き換える呼び方（既定は「システム」）
-   - 紙の右端の作業用の欄（スコアの記入用）は出さず，教示からその注意を除いた
+  SUS（日本語訳 SUS rev1）．紙の質問紙の表をそのまま画面にした版．数字を押すと○で囲む．
+  NASA-TLX（tlx/nasatlx-ja.html）と同じく，2 通りで使う．
+   - URL で開く版（GitHub Pages など）：?pid=…&trial=…&cond=…&mode=…&video=…&name=… を受け取り，画面の上と結果に入れる．
+     答え終わると結果を CSV（UTF-8，1 行）で保存する（ファイル名は <pid>_t<試行2桁>_sus.csv）．
+     アノテーションツールが開いたタブなら，保存の 2 秒後に閉じて元の画面に戻す
+   - embed=1：アノテーションツールの画面の中（core/survey.js）に埋め込んだ版．CSV を保存せず，
+     同じ列と値を親の画面へ postMessage({ type: 'ahnotation-sus', head, row, titles }) で渡す
+  target=… で訳の下線部（「支援機器」）を置き換える（既定は「システム」）．紙の右端の作業用の欄（スコアの記入用）は出さず，
+  教示からその注意を除いた．sus_score は rev1 の算出法（奇数番目は x − 1，偶数番目は 5 − x の合計 × 2.5）
 -->
 <html lang="ja">
 <head>
@@ -30,6 +34,7 @@
   td.v button:focus-visible span { outline: 2px solid #1F6F80; outline-offset: 2px; }
   td.v button[aria-checked="true"] span { border-color: #000; }
   tr.miss td.q { background: #fdecea; }
+  .info { font-family: "Yu Gothic", "YuGothic", "Hiragino Sans", "Meiryo", sans-serif; font-size: 12px; color: #555; min-height: 1em; margin-bottom: 4px; }
   .foot { margin-top: 18px; text-align: center; font-family: "Yu Gothic", "YuGothic", "Hiragino Sans", "Meiryo", sans-serif; }
   .msg { min-height: 1.6em; color: #b42318; font-size: 14px; }
   #send { font: inherit; font-size: 15px; padding: 8px 32px; border: 1px solid #185B69; border-radius: 6px; background: #1F6F80; color: #fff; cursor: pointer; }
@@ -38,6 +43,7 @@
 </head>
 <body>
 <div class="sheet">
+  <div class="info" id="info"></div>
   <div class="frame">
     <p class="lead"><u>今使ったばかりの<span class="t"></span></u>について，下の質問に感じたことを「まったくそうは思わない」から「まったくそう思う」までの 5 段階評価の数字を○で囲んで答えてください．総ての質問に，考えこまないで，直感的に評価してください．答えられない質問には 3 点をつけてください．</p>
     <table>
@@ -52,6 +58,9 @@
   var params = new URLSearchParams(location.search);
   var target = params.get('target') || 'システム';
   var embed = params.get('embed') === '1' && window.parent !== window;
+  var info = { pid: params.get('pid') || '', trial: params.get('trial') || '', condition: params.get('cond') || params.get('condition') || '',
+               mode: params.get('mode') || '', video: params.get('video') || '', name: params.get('name') || '' };
+  document.getElementById('info').textContent = [info.pid && '参加者 ' + info.pid, info.trial && '試行 ' + info.trial, info.condition && '条件 ' + info.condition].filter(Boolean).join('　');
   // 日本語訳 SUS rev1 の 10 項目．[下線部の後ろ]（下線部は「この」＋ target）
   var ITEMS = [
     'はしょっちゅう使いたくなるだろうと感じた．',
@@ -93,16 +102,46 @@
     tr.setAttribute('role', 'radiogroup');
     tbody.appendChild(tr);
   });
+  function csvCell(x) { var t = String(x == null ? '' : x); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
+  function save(head, row) {
+    var text = '﻿' + head.map(csvCell).join(',') + '\n' + row.map(csvCell).join(',') + '\n';
+    var fname = (info.pid || 'noid') + (info.trial ? '_t' + ('0' + info.trial).slice(-2) : '') + '_sus.csv';
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = fname;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    return fname;
+  }
   document.getElementById('send').addEventListener('click', function () {
     var rows = tbody.children, miss = 0;
     answers.forEach(function (a, k) { if (a == null) { rows[k].classList.add('miss'); miss++; } });
     if (miss) { document.getElementById('msg').textContent = 'まだ答えていない質問が ' + miss + ' つあります．'; return; }
-    var head = ['start_iso', 'end_iso'], row = [start, new Date().toISOString()], titles = ['', ''];
-    ITEMS.forEach(function (rest, k) { head.push('sus_' + ('0' + (k + 1)).slice(-2)); row.push(answers[k]); titles.push('この' + target + rest); });
-    if (embed) window.parent.postMessage({ type: 'ahnotation-sus', head: head, row: row, titles: titles }, '*');
+    var head = ['pid', 'trial', 'condition', 'mode', 'video', 'name', 'start_iso', 'end_iso'];
+    var row = [info.pid, info.trial, info.condition, info.mode, info.video, info.name, start, new Date().toISOString()];
+    var titles = ['', '', '', '', '', '', '', ''], sum = 0;
+    ITEMS.forEach(function (rest, k) {
+      head.push('sus_' + ('0' + (k + 1)).slice(-2)); row.push(answers[k]); titles.push('この' + target + rest);
+      sum += k % 2 === 0 ? answers[k] - 1 : 5 - answers[k];
+    });
+    head.push('sus_score'); row.push(sum * 2.5); titles.push('SUS スコア');
     document.getElementById('send').disabled = true;
-    document.getElementById('msg').style.color = '#1F6F80';
-    document.getElementById('msg').textContent = '回答を記録しました．';
+    var msg = document.getElementById('msg');
+    msg.style.color = '#1F6F80';
+    if (embed) {
+      // 埋め込んだ版：保存せずに親の画面へ渡す（親が回答の表に入れ，この画面を閉じる）
+      window.parent.postMessage({ type: 'ahnotation-sus', head: head, row: row, titles: titles }, '*');
+      msg.textContent = '回答を記録しました．';
+      return;
+    }
+    var fname = save(head, row);
+    if (window.opener) {
+      msg.textContent = '結果を保存しました（' + fname + '）．まもなくアノテーションツールの画面に戻ります．';
+      setTimeout(function () { window.close(); }, 2000);   // CSV の保存が始まるのを待つ．スクリプトで開いたタブしか閉じられない
+    } else msg.textContent = '結果を保存しました（' + fname + '）．この画面を閉じて，アノテーションツールの画面に戻ってください．';
+    var again = document.createElement('button'); again.type = 'button'; again.textContent = '結果をもう一度保存する';
+    again.style.cssText = 'margin-top:8px;font:inherit;font-size:13px;padding:4px 12px;cursor:pointer';
+    again.addEventListener('click', function () { save(head, row); });
+    document.querySelector('.foot').appendChild(again);
   });
 })();
 </script>
