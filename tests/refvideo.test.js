@@ -50,7 +50,7 @@ function makeFolder(name, files, videos) {
   const after = await p.evaluate(() => ({ vt: AH.video.currentTime, vpaused: AH.video.paused, apaused: document.getElementById('refAudio').paused, at: document.getElementById('refAudio').currentTime,
     log: AH.S.log.filter(l => l.type === 'ref_audio').map(l => l.value + ' ' + l.detail) }));
   check('基準音声の動画を声の前から鳴らし、その間は評価する動画を止めたまま（6 秒）にする', mid && during.vpaused && Math.abs(during.vt - 6) < 0.01 && during.playing, JSON.stringify({ mid, during }));
-  check('声の終わりで止め、評価する動画は 6 秒のまま。操作ログに基準音声の動画の名前を残す', after.apaused && after.at < 3.2 && after.vpaused && Math.abs(after.vt - 6) < 0.01
+  check('声が終わっても基準音声の動画の終わり（4 秒）まで流して止め、評価する動画は 6 秒のまま。操作ログに基準音声の動画の名前を残す', after.apaused && after.at > 3.7 && after.vpaused && Math.abs(after.vt - 6) < 0.01
     && after.log.length === 2 && after.log[0].includes('video=refvoice.mp4') && after.log[1] === 'end end', JSON.stringify(after));
   // 鳴らしている間に評価する動画を再生したら、基準音声を止める
   await p.click('#refBtn'); await p.waitForTimeout(200);

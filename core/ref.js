@@ -3,6 +3,8 @@
 // 実験モードでは setup.json の動画ごとの refVideo か、録画の試行で実験者が選んだ録画（core/experiment.js）で決める。
 // 位置は setup.json の動画ごとの ref（秒。実験モード。基準音声の動画があればその動画の秒）か、音声の F0（core/f0.js）で声が 50 ms 以上続いて最初に入る所。
 // 声の 0.2 秒前から、その声が途切れるまで（0.3 秒の余白つき。長くても 4 秒）を再生して止める。評価する動画で鳴らしたときは押す前の位置に戻る。
+// 基準音声の動画（別のファイル）では，声の 0.2 秒前からファイルの終わりまで流す．基準の「あ」のためだけに録ったファイルなので，
+// 長い「あ」を 4 秒で切ったり，声が小さくなって F0 が途切れた所で切ったりしない
 // 基準音声の動画は隠した audio で鳴らし、評価する動画は止めたまま動かさない。再生の間は書き込まず、聴いてから入力でも止めない
 (() => {
   const _ = AH._;
@@ -74,7 +76,7 @@
     const sep = !!RV.file;
     if (sep) {
       if (!video.paused) video.pause();
-      play = { sep, from: video.currentTime, end: r.t1 + TAIL };
+      play = { sep, from: video.currentTime, end: isFinite(audio.duration) && audio.duration > 0 ? audio.duration : r.t1 + TAIL };
       audio.currentTime = Math.max(0, r.t0 - LEAD);
       audio.play().catch(() => stop('error'));
     } else {
