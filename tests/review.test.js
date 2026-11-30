@@ -68,7 +68,7 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)';
     const before = await pts(p);
     await at(p, 3.5);
     await p.keyboard.down('KeyW'); await p.waitForTimeout(300); await p.keyboard.up('KeyW');
-    await p.keyboard.press('KeyR'); await p.keyboard.press('Space'); await p.waitForTimeout(400); await p.keyboard.press('Space');
+    await p.keyboard.press('KeyB'); await p.keyboard.press('Space'); await p.waitForTimeout(400); await p.keyboard.press('Space');
     const peek = await p.evaluate(() => ({ ...AH.mode.peek(), armed: AH.S.armed }));
     check('スロットル：視聴ではキーでレバーが動かず、記録オンにもならず、記録済みの値（3・7）を追う', peek.v === 3 && peek.a === 7 && !peek.armed && (await pts(p)) === before, JSON.stringify(peek));
     await p.close();

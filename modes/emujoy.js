@@ -3,7 +3,7 @@
   const { pen } = AH;
   const { opts, h, shown, nowRow, toggle, squareVal, bindHold, planeCanvas, drawSquareFrame, trail, drawFace, stick } = AH.ui;
   let c, g, now; const PAD = 22;
-  const stk = stick();   // ジョイスティックが使える間は記録オン（R）の間の記録
+  const stk = stick();   // ジョイスティックが使える間は記録オン（B）の間の記録
   AH.register({
     id: 'emujoy', group: '時間連続・2次元', label: 'EMuJoy（マウス・四角平面）', model: 'series', init: { v: 5, a: 5 }, side: 'wide', get animate() { return stk.on(); },
     options: { face: true, tail: true },

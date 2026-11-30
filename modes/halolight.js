@@ -3,7 +3,7 @@
   const { pen } = AH;
   const { opts, h, shown, nowRow, toggle, squareVal, bindHold, planeCanvas, drawSquareFrame, stick } = AH.ui;
   let c, g, halo, now; const PAD = 14;
-  const stk = stick();   // ジョイスティックが使える間は記録オン（R）の間の記録（EMuJoy と同じ）
+  const stk = stick();   // ジョイスティックが使える間は記録オン（B）の間の記録（EMuJoy と同じ）
   AH.register({
     id: 'halolight', group: '時間連続・2次元', label: 'HaloLight（色の円）', model: 'series', init: { v: 5, a: 5 }, side: 'normal', get animate() { return stk.on(); },
     options: { gradient: true },

@@ -351,7 +351,7 @@
     $('armBox').hidden = writeMode() !== 'armed' || _.listenUsable();
     _.listenStatus();
     if (!$('rgPanel').hidden) _.frameSync();
-    $('armBtn').textContent = S.armed ? '● 記録オン' : '記録オフ R';
+    $('armBtn').textContent = S.armed ? '● 記録オン' : '記録オフ B';
     $('armBtn').classList.toggle('on', S.armed);
     if (_.M && S.data) {
       $('status').textContent = video.src ? (_.stroke ? '書き込み中' : '') : '練習中';

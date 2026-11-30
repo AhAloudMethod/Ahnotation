@@ -72,7 +72,8 @@ const AH = { _: {} };
     addLog('undo'); _.refresh();
   }
   function redo() {
-    if (!S.redo.length) return;
+    // 記録中は効かない（書き込みを締めると新しい履歴になり、やり直しの履歴が消えるため）
+    if (!S.redo.length || _.stroke) return;
     _.endStroke('redo');
     S.undo.push(entry());
     restore(S.redo.pop());

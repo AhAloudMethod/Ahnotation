@@ -248,7 +248,7 @@
     const jpSeen = pick.jp && seen[pick.jp.index];
     if (!items.some(i => i[0] === 'ng') && jpSeen && jpSeen.axesMoved) {
       items.push(['ok', '機器・ブラウザ・Ahnotation の設定に問題は見つからない．3 の点がスティックに付いて動けば，Ahnotation も同じ値を読む．']);
-      items.push(['ok', 'それでも Ahnotation で効かなければ次を確かめる：方式がジョイスティック対応か（DARMA，EMuJoy，FEELTRACE，HaloLight，RCEA，RankTrace，AffectRank，カスタムの四角平面・円・8方向）．記録オン（R かボタン 0）にしたか．視聴（評価の見直し）の間はスティックが効かない．']);
+      items.push(['ok', 'それでも Ahnotation で効かなければ次を確かめる：方式がジョイスティック対応か（DARMA，EMuJoy，FEELTRACE，HaloLight，RCEA，RankTrace，AffectRank，カスタムの四角平面・円・8方向）．記録オン（B かボタン 0）にしたか．視聴（評価の見直し）の間はスティックが効かない．']);
       if (jpSeen.moveUnfocused) items.push(['ok', 'このページにフォーカスが無い間もスティックの値を読めた（動画の別ウィンドウを触っていても読める）．']);
       else items.push(['warn', 'フォーカスが無い間に読めるかは未確認．動画を別ウィンドウに出す実験なら，別のウィンドウをクリックしてからスティックを動かし，1 の値が動くかを見る．']);
     }

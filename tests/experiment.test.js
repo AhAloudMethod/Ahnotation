@@ -193,7 +193,7 @@ const BAD = makeFolder('exp_bad', {
 
   // 開始前：キー・ゲームパッドのボタン 0 が効かない
   await p.evaluate(id => window.__connect(id, 0), JOY); await p.waitForTimeout(150);
-  await p.keyboard.press('Space'); await p.keyboard.press('KeyR');
+  await p.keyboard.press('Space'); await p.keyboard.press('KeyB');
   await p.evaluate(() => { window.__pads[0].buttons[0].pressed = true; }); await p.waitForTimeout(100);
   await p.evaluate(() => { window.__pads[0].buttons[0].pressed = false; }); await p.waitForTimeout(100);
   const pre = await p.evaluate(() => ({ paused: AH.video.paused, armed: AH.S.armed, play: AH.S.log.filter(l => l.type === 'play').length }));

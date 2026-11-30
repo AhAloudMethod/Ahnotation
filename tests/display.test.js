@@ -26,9 +26,9 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)';
   {
     const p = await open('throttle');
     const n = () => p.evaluate(() => AH.S.data.points.v.length);
-    await p.keyboard.press('KeyR'); await p.keyboard.press('Space'); await p.waitForFunction(() => !AH.video.paused && AH.video.currentTime > 0.05);
+    await p.keyboard.press('KeyB'); await p.keyboard.press('Space'); await p.waitForFunction(() => !AH.video.paused && AH.video.currentTime > 0.05);
     await p.keyboard.down('KeyW'); await p.waitForTimeout(400); await p.keyboard.up('KeyW');
-    await p.keyboard.press('Space'); await p.keyboard.press('KeyR'); await p.waitForTimeout(100);
+    await p.keyboard.press('Space'); await p.keyboard.press('KeyB'); await p.waitForTimeout(100);
     const n1 = await n();
     await p.keyboard.press('Control+z'); const n0 = await n();
     await p.keyboard.press('Control+y'); const n2 = await n();

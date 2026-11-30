@@ -60,8 +60,8 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)', SLD = 'Test Sliders (V
     // 記録オフで再生：書き込まれない
     await play(p, 400);
     check(`${mode}：記録オフでは書き込まれない`, (await st(p)).strokes.length === 0);
-    // 記録オン（R）＋再生：書き込まれ、source=gamepad
-    await p.keyboard.press('KeyR'); await play(p, 500); await p.keyboard.press('KeyR');
+    // 記録オン（B）＋再生：書き込まれ、source=gamepad
+    await p.keyboard.press('KeyB'); await play(p, 500); await p.keyboard.press('KeyB');
     const s1 = await st(p), k = s1.strokes[0];
     check(`${mode}：記録オン＋再生で書き込まれる（source=gamepad・機器名つき）`, s1.strokes.length === 1 && k.src === 'gamepad' && k.pad.joy === JOY && Math.abs(k.last[1] - ev) < 0.02 && Math.abs(k.last[2] - ea) < 0.02, JSON.stringify(s1.strokes));
     // 離すと中立
@@ -83,7 +83,7 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)', SLD = 'Test Sliders (V
       await btn(p, 0, 1); const a3 = (await st(p)).armed;
       check('ボタン0で記録オン／オフが切り替わる（他のボタンでは変わらない）', a1 === true && a2 === false && a3 === false, JSON.stringify([a1, a2, a3]));
       // 記録オンのまま機器を外すと、記録オフになり押している間の方式に戻る
-      await p.keyboard.press('KeyR'); await p.evaluate(() => window.__disconnect(0)); await p.waitForTimeout(150);
+      await p.keyboard.press('KeyB'); await p.evaluate(() => window.__disconnect(0)); await p.waitForTimeout(150);
       const s2 = await st(p);
       const log = await p.evaluate(() => AH.S.log.filter(l => /^pad_/.test(l.type)).map(l => l.type + ':' + l.value));
       check('機器を外すと記録オフ・hold に戻る', !s2.armed && s2.wm === 'hold' && !s2.armBox, JSON.stringify(s2));
@@ -111,7 +111,7 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)', SLD = 'Test Sliders (V
     check('スロットル：記録オフで動かすと表示が動き（9）、記録されない', c2.v === 9 && pts === 2, JSON.stringify(c2) + ' points=' + pts);
     // 記録オン＋再生：書き込まれる
     await axes(p, 0, { 2: 0.5 }); await p.waitForTimeout(100);
-    await p.keyboard.press('KeyR'); await play(p, 500); await p.keyboard.press('KeyR');
+    await p.keyboard.press('KeyB'); await play(p, 500); await p.keyboard.press('KeyB');
     const s = await st(p), k = s.strokes[0];
     check('スロットル：記録オンで書き込まれる（source=gamepad）', s.strokes.length === 1 && k.src === 'gamepad' && k.pad.slider === SLD && k.last[1] === 7 && k.last[2] === 3, JSON.stringify(s.strokes));
     // キーはスライダーが最後に動いた後に押せばキーが優先
@@ -135,7 +135,7 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)', SLD = 'Test Sliders (V
     await axes(p, 0, { 2: 0.75, 3: -1 }); await p.waitForTimeout(150);
     const c1 = await p.evaluate(() => AH.mode.peek());
     check('CARMA：1本目の位置がそのまま値（8）', c1.v === 8, JSON.stringify(c1));
-    await p.keyboard.press('KeyR'); await play(p, 500); await p.keyboard.press('KeyR');
+    await p.keyboard.press('KeyB'); await play(p, 500); await p.keyboard.press('KeyB');
     const s = await st(p), k = s.strokes[0];
     check('CARMA：記録オンで書き込まれる（source=gamepad）', s.strokes.length === 1 && k.src === 'gamepad' && k.axes === 'v' && k.last[1] === 8, JSON.stringify(s.strokes));
     // 覚醒度の回でも1本目
@@ -159,7 +159,7 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)', SLD = 'Test Sliders (V
     await axes(p, 0, { 2: -0.5, 3: 0.25 }); await p.waitForTimeout(150);
     const c1 = await p.evaluate(() => ({ wm: AH.mode.writeMode(), ...AH.mode.peek() }));
     check('カスタム（スライダー・マウス）：スライダーの機器で armed・1本目＝横 3、2本目＝縦 6', c1.wm === 'armed' && c1.v === 3 && c1.a === 6, JSON.stringify(c1));
-    await p.keyboard.press('KeyR'); await play(p, 400); await p.keyboard.press('KeyR');
+    await p.keyboard.press('KeyB'); await play(p, 400); await p.keyboard.press('KeyB');
     const s = await st(p);
     check('カスタム（スライダー）：記録オンで書き込まれる（source=gamepad）', s.strokes.length === 1 && s.strokes[0].src === 'gamepad' && s.strokes[0].last[1] === 3, JSON.stringify(s.strokes));
     await p.close();
@@ -219,8 +219,8 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)', SLD = 'Test Sliders (V
     const r4 = await rt(); await axes(p, 0, { 1: 0 });
     check('RankTrace：スティックを上に倒すと値が上がり（pad=joy）、離すと留まり、下に倒すと下がる',
       r1.v > r0.v + 0.5 && r1.pad === 'joy' && r2.v === r3.v && r4.v < r3.v - 0.2, JSON.stringify([r0, r1, r2, r3, r4]));
-    // 記録オン（R）で書き込むと source=gamepad
-    await p.keyboard.press('KeyR'); await axes(p, 0, { 1: -0.6 }); await play(p, 400); await axes(p, 0, { 1: 0 }); await p.keyboard.press('KeyR');
+    // 記録オン（B）で書き込むと source=gamepad
+    await p.keyboard.press('KeyB'); await axes(p, 0, { 1: -0.6 }); await play(p, 400); await axes(p, 0, { 1: 0 }); await p.keyboard.press('KeyB');
     const s = await st(p), k = s.strokes[0];
     check('RankTrace：記録オン＋再生で書き込まれる（source=gamepad・機器名つき）', s.wm === 'armed' && s.strokes.length === 1 && k.src === 'gamepad' && k.pad.joy === JOY, JSON.stringify(s.strokes));
     // ホイールで動かすと pad は付かない
@@ -255,7 +255,7 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)', SLD = 'Test Sliders (V
   {
     const p = await open('darma');
     await p.evaluate(id => window.__connect(id, 0), JOY); await axes(p, 0, { 0: 0.5 }); await p.waitForTimeout(100);
-    await p.keyboard.press('KeyR'); await play(p, 300); await p.keyboard.press('KeyR');
+    await p.keyboard.press('KeyB'); await play(p, 300); await p.keyboard.press('KeyB');
     const dl = []; p.on('download', d => dl.push(d));
     await p.click('#exportBtn'); await p.waitForTimeout(1200);
     const js = dl.find(d => d.suggestedFilename().endsWith('_session.json')), csv = dl.find(d => d.suggestedFilename().endsWith('_strokes.csv'));

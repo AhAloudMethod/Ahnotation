@@ -33,9 +33,9 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     const after = await peek(p);
     check('シークすると記録済みの値に追従する', after.v === 5, JSON.stringify(after));
     // 記録オンで再生中に動かすと記録される
-    await p.keyboard.press('KeyR'); await p.keyboard.press('Space');
+    await p.keyboard.press('KeyB'); await p.keyboard.press('Space');
     await p.keyboard.down('KeyW'); await p.waitForTimeout(400); await p.keyboard.up('KeyW'); await p.waitForTimeout(200);
-    await p.keyboard.press('Space'); await p.keyboard.press('KeyR');
+    await p.keyboard.press('Space'); await p.keyboard.press('KeyB');
     const rec = await p.evaluate(() => AH.valueAt('v', AH.video.currentTime - 0.05));
     check('記録オンでは再生中の操作が記録される', rec > 6, 'value=' + rec);
     await p.close();
@@ -95,8 +95,8 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
   // 「設定」の「入力をすべて消す」：値を初期値に戻し、レバーも戻る。書き込みの記録は残り、Ctrl+Z で戻せる。取り消すと何もしない
   {
     const p = await open('throttle');
-    await p.keyboard.press('KeyR'); await p.keyboard.press('Space'); await p.keyboard.down('KeyW'); await p.waitForTimeout(500); await p.keyboard.up('KeyW');
-    await p.keyboard.press('Space'); await p.keyboard.press('KeyR');
+    await p.keyboard.press('KeyB'); await p.keyboard.press('Space'); await p.keyboard.down('KeyW'); await p.waitForTimeout(500); await p.keyboard.up('KeyW');
+    await p.keyboard.press('Space'); await p.keyboard.press('KeyB');
     await p.evaluate(() => { AH.S.data.memo = 'めも'; });
     const st = () => p.evaluate(() => ({ n: AH.S.data.points.v.length, v0: AH.S.data.points.v[0].val, strokes: AH.S.data.strokes.length, memo: AH.S.data.memo, lever: AH.mode.peek().v }));
     const before = await st();
@@ -109,6 +109,27 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     check('入力をすべて消す：値とレバーが初期値に戻り、書き込みの記録とメモは残る（操作ログ reset）', before.n > 1 && after.n === 1 && after.v0 === 5 && after.lever === 5 && after.strokes === before.strokes && after.memo === 'めも' && log, JSON.stringify({ before, after }));
     await p.keyboard.press('Escape'); await p.keyboard.press('Control+z'); await p.waitForTimeout(100);
     check('Ctrl+Z で消す前に戻る', (await st()).n === before.n, JSON.stringify(await st()));
+    await p.close();
+  }
+
+  // 記録のオン／オフは B（R は聴き直しに使うので記録を切り替えない。Ctrl+B も切り替えない）。記録中の Ctrl+Y は効かない
+  {
+    const p = await open('darma');
+    const armed = () => p.evaluate(() => AH.S.armed);
+    await p.keyboard.press('KeyR'); const r = await armed();
+    await p.keyboard.press('Control+KeyB'); const cb = await armed();
+    await p.keyboard.press('KeyB'); const b1 = await armed();
+    await p.keyboard.press('KeyB'); const b2 = await armed();
+    check('DARMA：B で記録が切り替わり、R と Ctrl+B では切り替わらない', !r && !cb && b1 && !b2, JSON.stringify({ r, cb, b1, b2 }));
+    // 記録して取り消す → 記録中に Ctrl+Y：やり直さず、記録も履歴も壊れない
+    await p.keyboard.press('KeyB'); await p.keyboard.press('Space'); await p.waitForTimeout(400); await p.keyboard.press('KeyB');
+    await p.keyboard.press('Control+KeyZ');
+    await p.keyboard.press('KeyB'); await p.waitForTimeout(300);
+    const n0 = await errs.length;
+    await p.keyboard.press('Control+KeyY'); await p.waitForTimeout(100);
+    const s = await p.evaluate(() => ({ stroke: !!AH._.stroke, redo: AH.S.redo.length, strokes: AH.S.data.strokes.length }));
+    await p.keyboard.press('KeyB'); await p.keyboard.press('Space');
+    check('記録中の Ctrl+Y はやり直さず、記録が続く（エラーにならない）', errs.length === n0 && s.stroke && s.redo === 1 && s.strokes === 0, JSON.stringify(s));
     await p.close();
   }
 

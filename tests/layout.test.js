@@ -27,7 +27,7 @@ const { URL, VID, BROWSER, out } = require('./_env');
   await p.screenshot({ path: out('shot5_throttle_practice.png') });
   const hint = await p.evaluate(() => document.getElementById('hint').hidden);
   console.log('throttle practice: hint hidden', hint, 'pts', await p.evaluate(() => AH.S.data.points.v.length));
-  await p.keyboard.press('KeyR'); const armedPractice = await p.evaluate(() => AH.S.armed);
+  await p.keyboard.press('KeyB'); const armedPractice = await p.evaluate(() => AH.S.armed);
   await p.setInputFiles('#file', VID); await p.waitForFunction(() => AH.S.meta.duration > 0); await p.waitForTimeout(200);
   console.log('  armed in practice', armedPractice, '-> after load armed', await p.evaluate(() => AH.S.armed));
   await p.close();

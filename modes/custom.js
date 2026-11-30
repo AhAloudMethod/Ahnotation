@@ -136,7 +136,7 @@
   function writeMode() {
     if (rank() || curve() || pointType()) return null;   // 区間内で変化はグラフだけで入れる
     if (o().input !== 'mouse' || rel()) return 'armed';
-    return (o().rep === 'sliders' ? slDev() : stk().on()) ? 'armed' : 'hold';   // マウスでも、機器が使える間は記録オン（R）の間の記録
+    return (o().rep === 'sliders' ? slDev() : stk().on()) ? 'armed' : 'hold';   // マウスでも、機器が使える間は記録オン（B）の間の記録
   }
   function pointAction(vals) {
     const vv = {};
@@ -347,7 +347,7 @@
         const keys = o().input === 'keyboard' ? (o().rep === 'sliders' ? '<kbd>W</kbd>/<kbd>S</kbd>＝快度、<kbd>↑</kbd>/<kbd>↓</kbd>＝覚醒度。' : '<kbd>A</kbd>/<kbd>D</kbd>＝快度、<kbd>W</kbd>/<kbd>S</kbd>＝覚醒度。')
           : o().input === 'gamepad' ? (o().rep === 'sliders' ? 'スライダーの機器（軸2・3）の位置＝値（1本目＝快度、2本目＝覚醒度。1軸のときは1本目）。' : 'ジョイスティック（軸0・1）の位置＝値（離すと中性）。')
           : rel() ? 'ホイールで上下させます（上下限なし）。' : o().rep === 'sliders' ? 'スライダーの機器（軸2・3）の位置＝値。マウスでもドラッグできます。' : 'ジョイスティック（軸0・1）の位置＝値（離すと中性）。マウスで押しても動かせます（スティックを倒している間はスティックが優先）。';
-        how = `記録オン（<kbd>R</kbd> またはボタン0）の間、再生中の値を記録・上書きします。${keys}`;
+        how = `記録オン（<kbd>B</kbd> またはボタン0）の間、再生中の値を記録・上書きします。${keys}`;
       }
       const val = o().values === 'int' ? '値は1〜9の整数に揃えます。' : '';
       return `<p>${t}${how}${val}${other() ? AH.ax(other()).name + 'は5に固定します。' : ''}</p>`;

@@ -40,7 +40,7 @@
     else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); arrow(e); }
     else if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
     else if (e.code === 'KeyY' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); redo(); }
-    else if (e.code === 'KeyR' && writeMode() === 'armed') { e.preventDefault(); setArmed(!S.armed); }
+    else if (e.code === 'KeyB' && !e.ctrlKey && !e.metaKey && !e.altKey && writeMode() === 'armed') { e.preventDefault(); setArmed(!S.armed); }   // 記録のオン／オフ（R は聴き直しに使う）
   });
   document.addEventListener('keyup', e => { if (_.M && _.M.onKeyUp) _.M.onKeyUp(e); });
   window.addEventListener('blur', () => { if (_.M && _.M.onBlur) _.M.onBlur(); });

@@ -17,7 +17,7 @@ const { URL, VID, BROWSER, out } = require('./_env');
   let { page, errs } = await open(false);
   await page.check('input[name=pass][value=a]');
   await page.evaluate(() => document.activeElement.blur());
-  await page.keyboard.press('KeyR'); await page.keyboard.press('Space');
+  await page.keyboard.press('KeyB'); await page.keyboard.press('Space');
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(400); await page.keyboard.up('ArrowUp');
   await page.waitForTimeout(200); await page.keyboard.press('Space');
   await page.waitForFunction(() => AH.video.paused && AH.S.log.some(l => l.type === 'pause'));

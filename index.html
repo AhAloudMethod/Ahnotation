@@ -25,7 +25,7 @@ try { var t = localStorage.getItem('ahann_theme'); if (t === 'light' || t === 'd
   <button id="reviewBtn" title="視聴（V キー）：止まらずに再生して記録を見る。値は変えられない。" data-key="V">視聴</button>
   <button id="refBtn" title="基準音声：動画の最初に入る声を聴き直す（終わると元の位置に戻る）">基準音声</button>
   <span id="listenBox" class="listenBox" hidden></span>
-  <span id="armBox" hidden><button id="armBtn" title="記録のオン／オフ（R キー）">記録オフ R</button></span>
+  <span id="armBox" hidden><button id="armBtn" title="記録のオン／オフ（B キー）">記録オフ B</button></span>
   <button id="voiceBtn" title="音声入力：「15秒快度7」「覚醒度3」「7 3」など">音声入力</button>
   <span class="rgWrap">
     <button id="rgBtn" title="評価する範囲">評価区間</button>
@@ -150,7 +150,7 @@ try { var t = localStorage.getItem('ahann_theme'); if (t === 'light' || t === 'd
           <dt><kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd></dt><dd>0.1 秒移動</dd>
           <dt><kbd>,</kbd><kbd>.</kbd></dt><dd>1 フレーム移動（<kbd>Ctrl</kbd>+<kbd>←</kbd><kbd>→</kbd> でも）</dd>
           <dt><kbd>V</kbd></dt><dd>視聴（値を変えずに通して見る）</dd>
-          <dt><kbd>R</kbd></dt><dd>記録のオン／オフ</dd>
+          <dt><kbd>B</kbd></dt><dd>記録のオン／オフ</dd>
           <dt><kbd>C</kbd></dt><dd>今の時間で区切る（区切れる方式のとき）</dd>
           <dt><kbd>H</kbd></dt><dd>発声の区間の表示</dd>
           <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></dt><dd>取り消し／やり直し</dd>

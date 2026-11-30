@@ -46,7 +46,7 @@
     cb.addEventListener('change', () => { AH.setOption(key, cb.checked); cb.blur(); });
     parent.appendChild(l); return cb;
   }
-  function armHint(msg = '記録オフです。R キー（またはゲームパッドのボタン0）で記録を始めます') {
+  function armHint(msg = '記録オフです。B キー（またはゲームパッドのボタン0）で記録を始めます') {
     const el = document.getElementById('hint'); el.classList.remove('ok'); el.textContent = msg; el.hidden = false;
     clearTimeout(armHint.tm); armHint.tm = setTimeout(() => { el.hidden = true; }, 2500);
   }
