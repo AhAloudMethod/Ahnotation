@@ -38,6 +38,16 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
   const st2 = await p.evaluate(() => ({ t: AH._.video.currentTime, v: +document.getElementById('seekRange').value }));
   check('キーで動かしてもバーが追従する', st2.t < st.t && Math.abs(st2.t - st2.v) < 0.05, JSON.stringify(st2));
 
+  // 位置が変わらないクリックでもフォーカスを外し、キーがツールに届く（Enter で次の区間に進まなかった）
+  const v0 = await p.evaluate(() => +document.getElementById('seekRange').value), bb = await p.locator('#seekRange').boundingBox();
+  const x0 = bb.x + 8 + (bb.width - 16) * v0 / (await p.evaluate(() => AH.S.meta.duration));
+  await p.mouse.click(x0, bb.y + bb.height / 2); await p.waitForTimeout(200);
+  check('クリックだけでもフォーカスを外す', await p.evaluate(() => document.activeElement.id) !== 'seekRange', await p.evaluate(() => document.activeElement.id));
+  await p.evaluate(() => document.getElementById('seekRange').focus());
+  await p.keyboard.press('Space'); await p.waitForTimeout(300);
+  check('フォーカスが残っていても Space で再生する', await p.evaluate(() => !AH._.video.paused));
+  await p.evaluate(() => AH._.video.pause()); await p.waitForTimeout(100);
+
   // グラフを開くと隠し、行の隙間も残さない
   const row0Closed = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('main')).gridTemplateRows));
   await p.click('#tlBtn'); await p.waitForTimeout(300);

@@ -23,6 +23,8 @@
     // セルが受け取ったキー（R・C・H・区間内で変化のキー、Enter・矢印の移動など）と Ctrl 等の組み合わせはセルに任せる
     if (tag === 'INPUT' && e.target.closest('table.xl') && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey
       && e.key.length === 1 && !/[0-9０-９]/.test(e.key) && !(e.target.inputMode === 'decimal' && /[.．]/.test(e.key))) tag = '';
+    // 動画のシークバーにフォーカスが残っていても、キーはツールの操作として扱う（Enter で次の区間に進まなかった）
+    if (e.target.id === 'seekRange') { e.target.blur(); tag = ''; }
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;   // 入力欄（Excel方式のセル等）は各自で処理
     if ((e.code === 'Comma' || e.code === 'Period') && !e.ctrlKey && !e.metaKey) { e.preventDefault(); _.frameStep(e.code === 'Comma' ? -1 : 1); return; }   // 1フレーム移動
     if (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); _.setReview(!_.reviewing()); return; }
