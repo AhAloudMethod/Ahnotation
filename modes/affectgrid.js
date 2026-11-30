@@ -6,11 +6,11 @@
   AH.register({
     vaOnly: true,   // 絵・感情語が VA 前提なので、評価の軸の組にかかわらず VA（core/axes.js）
     id: 'affectgrid', group: '離散', label: 'Affect Grid（9×9・クリック）', model: 'table', side: 'wide', init: { v: 5, a: 5 },
-    options: { autoNext: false },
+    options: { autoNext: false, prev: true },   // prev：直前の区間のマスを薄く出す
     help: '<p>今の区間について、グリッドのマスを1つクリックします。帯のマスを押すとその秒へ移動します。</p>',
     mount({ panel, under }) {
       ({ c } = planeCanvas(panel, 'Affect Grid'));
-      const o = h('div', { class: 'opts' }); toggle(o, 'autoNext', '入力後に次の区間へ'); c.parentNode.appendChild(o);
+      const o = h('div', { class: 'opts' }); toggle(o, 'autoNext', '入力後に次の区間へ'); toggle(o, 'prev', '直前の区間のマスを出す'); c.parentNode.appendChild(o);
       strip = secStrip(under); lock = lockNote(c.parentNode);
       c.addEventListener('pointerdown', e => {
         const r = c.getBoundingClientRect(), s9 = (c.clientWidth - PAD * 2) / 9;
@@ -26,7 +26,7 @@
       if (!g) return;
       const w = c.clientWidth, s9 = (w - PAD * 2) / 9, s = AH.curSec();
       g.clearRect(0, 0, w, w);
-      const cv = S.data.cells.v[s], ca = S.data.cells.a[s], pv = S.data.cells.v[s - 1], pa = S.data.cells.a[s - 1];
+      const cv = S.data.cells.v[s], ca = S.data.cells.a[s], pr = AH.ui.opts().prev, pv = pr ? S.data.cells.v[s - 1] : null, pa = pr ? S.data.cells.a[s - 1] : null;
       for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
         const x = PAD + i * s9, y = PAD + j * s9;
         if (pv === i + 1 && pa === 9 - j) { g.fillStyle = AH.css('--grid'); g.fillRect(x, y, s9, s9); }
