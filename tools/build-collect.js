@@ -9,7 +9,7 @@ const SRC = path.join(__dirname, 'collect');
 const OUT = path.join(ROOT, 'collect-tools.zip');
 
 function build() {
-  const files = fs.readdirSync(SRC).sort().map(n => ({ name: `ツール/${n}`, data: fs.readFileSync(path.join(SRC, n)) }));
+  const files = fs.readdirSync(SRC, { withFileTypes: true }).filter(d => d.isFile()).map(d => d.name).sort().map(n => ({ name: `ツール/${n}`, data: fs.readFileSync(path.join(SRC, n)) }));
   // 日時を固定し，中身が同じなら同じ zip になるようにする（作り直しで差分が出ない）
   fs.writeFileSync(OUT, Buffer.from(makeZip(files, new Date(2026, 0, 1))));
   return { out: OUT, names: files.map(f => f.name) };

@@ -12,9 +12,11 @@ SUS と NASA-TLX は --scales で片方だけを分析できる．
   <尺度>.png                    条件ごとの箱ひげ図に参加者ごとの点と線を重ねた図
   report.txt                    結果の要約と警告
 
+5_アンケートを分析する.bat は，表をまとめ直してから，実験フォルダを渡してこれを動かし，結果のフォルダを開く（--open）．
+
 使い方：
   python analyze_surveys.py <実験フォルダか survey.csv> [--scales sus,tlx]
-      [--group 条件名=まとめる名前 ...] [--order 名前,名前,...] [--out 出力フォルダ] [--config 設定の JSON]
+      [--group 条件名=まとめる名前 ...] [--order 名前,名前,...] [--out 出力フォルダ] [--config 設定の JSON] [--open]
 設定の JSON（実験フォルダに アンケートの分析.json があれば自動で読む．引数が優先）：
   { "scales": ["sus", "tlx"], "groups": { "条件名": "まとめる名前" }, "order": ["名前", ...] }
 """
@@ -24,6 +26,7 @@ import argparse
 import json
 import itertools
 import math
+import os
 import re
 import shutil
 import sys
@@ -288,6 +291,7 @@ def write_csv(df: pd.DataFrame, path: Path) -> None:
 
 def run(target: Path, scales: list[str], groups: dict[str, str], order: list[str] | None, out: Path | None) -> tuple[Path, Notes]:
     notes = Notes()
+    target = target.resolve()
     survey_path, tlx_path, default_out = find_inputs(target)
     out = out or default_out
     if survey_path is None and tlx_path is None:
@@ -394,6 +398,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('--group', action='append', default=[], help='条件名=まとめる名前（複数回書ける）')
     ap.add_argument('--order', default='', help='図と表の条件の順（カンマ区切り）')
     ap.add_argument('--out', default=None, help='出力フォルダ')
+    ap.add_argument('--open', action='store_true', help='終わったら結果のフォルダを開く（Windows）')
     ap.add_argument('--config', default=None, help=f'設定の JSON（無ければ実験フォルダの {CONFIG_NAME}）')
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, 'reconfigure'):
@@ -408,6 +413,8 @@ def main(argv: list[str] | None = None) -> int:
     out, notes = run(Path(a.target), scales, groups, order, Path(a.out) if a.out else None)
     print((out / 'report.txt').read_text(encoding='utf-8-sig'))
     print(f'結果：{out}')
+    if a.open and hasattr(os, 'startfile'):
+        os.startfile(out)
     return 0
 
 

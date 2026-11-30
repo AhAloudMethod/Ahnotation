@@ -553,7 +553,10 @@ function makeFile(file, size, mtime) {
 {
   const SRC = path.join(__dirname, '..', 'tools', 'collect'), ZIP = path.join(__dirname, '..', 'collect-tools.zip');
   const bats = fs.readdirSync(SRC).filter(n => n.endsWith('.bat'));
-  check('bat は 5 つで，番号順の名前', bats.sort().join() === '0_最初に1回_Node.jsを入れる.bat,1_結果を集める.bat,2_全員終わったら_表にまとめる.bat,3_行動指標を出す.bat,4_Driveにあげる.bat', bats.join());
+  check('bat は 6 つで，番号順の名前', bats.sort().join() === '0_最初に1回_Node.jsを入れる.bat,1_結果を集める.bat,2_全員終わったら_表にまとめる.bat,3_行動指標を出す.bat,4_Driveにあげる.bat,5_アンケートを分析する.bat', bats.join());
+  const bat5 = fs.readFileSync(path.join(SRC, '5_アンケートを分析する.bat'), 'latin1');
+  check('アンケートの bat は，表をまとめ直してから analyze_surveys.py に実験フォルダを渡し，結果のフォルダを開く',
+    /node "%~dp0aggregate\.js" "%~dp0\.\." --yes\r\nif errorlevel 1 \(/.test(bat5) && /%PY% "%~dp0analyze_surveys\.py" "%~dp0\.\." --open/.test(bat5) && !bat5.includes('/dev/null'), bat5);
   check('行動指標の bat は metrics.js に引数をそのまま渡す', /node "%~dp0metrics\.js" "%~dp0\.\." %\*/.test(fs.readFileSync(path.join(SRC, '3_行動指標を出す.bat'), 'latin1')));
   const bat1 = fs.readFileSync(path.join(SRC, '1_結果を集める.bat'), 'latin1');
   check('集める bat は，集め終えたら --auto で Drive にあげ，失敗したらあげずに止まる', /collect\.js" "%~dp0\.\." --no-pause\r\nif errorlevel 1 \(\r\n  pause\r\n  exit \/b 1\r\n\)\r\nnode "%~dp0upload\.js" "%~dp0\.\." --auto/.test(bat1), bat1);

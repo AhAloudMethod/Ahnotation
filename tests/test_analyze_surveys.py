@@ -1,13 +1,15 @@
 """analyze_surveys.py の確認．架空の survey.csv（aggregate.js が作る形）から得点・まとめ方・検定・出力を見る．
-python -m pytest tools/survey-analysis で動かす．"""
+python -m pytest tests/test_analyze_surveys.py で動かす．"""
 import csv
-import math
+import sys
+from pathlib import Path
 
 import pandas as pd
 import pytest
 from scipy import stats
 
-import analyze_surveys as az
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools' / 'collect'))
+import analyze_surveys as az  # noqa: E402
 
 HEAD = ['participant', 'trial', 'practice', 'condition', 'method', 'video', 'redo', 'survey', 'question', 'value', 'title', 'start_iso', 'end_iso']
 TLX_V = {'mental': 50, 'physical': 10, 'temporal': 30, 'performance': 20, 'effort': 60, 'frustration': 40}
