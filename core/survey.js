@@ -1,6 +1,6 @@
-// 画面の中のアンケート：実験フォルダの定義（JSON）と同梱の SUS を SurveyJS（vendor/surveyjs/）で、同梱の NASA-TLX を元のページ（tlx/）の埋め込みで、Ahnotation の画面に重ねて出す。
+// 画面の中のアンケート：実験フォルダの定義（JSON）を SurveyJS（vendor/surveyjs/）で、同梱の NASA-TLX と SUS を元のページ（tlx/・sus/）の埋め込みで、Ahnotation の画面に重ねて出す。
 // 回答は縦長の表（1 行 1 設問）にして返し、実験モード（core/experiment.js）が試行の zip に入れる。
-// SurveyJS は定義のアンケートか SUS を初めて出すときにだけ読み込む（通常の画面と、URL や NASA-TLX だけの実験では読み込まない）。
+// SurveyJS は定義のアンケートを初めて出すときにだけ読み込む（通常の画面と、URL や同梱の雛形だけの実験では読み込まない）。
 // 定義の既定（書いていなければ当てる）：設問は必須、段階の評定は 1〜7 の 7 段階、言語は日本語。
 // 見た目は survey/ah-survey.css（評定は横長の帯）
 (() => {
@@ -49,43 +49,28 @@
     return d;
   }
   // ---------- 同梱の雛形 ----------
-  // NASA-TLX は、見慣れた画面を変えないため、tlx/nasatlx-ja.html を箱の中に埋め込んで出す（SurveyJS は使わない）。
-  // embed=1 で開くと、結果を CSV に保存せず、同じ列と値を postMessage で渡してくる。nasa-tlx は一対比較まで、raw-tlx は評定だけ
+  // NASA-TLX と SUS は、見慣れた元の画面を変えないため、元のページを箱の中に埋め込んで出す（SurveyJS は使わない）。
+  // NASA-TLX は tlx/nasatlx-ja.html を embed=1 で開くと、結果を CSV に保存せず、同じ列と値を postMessage で渡してくる。nasa-tlx は一対比較まで、raw-tlx は評定だけ
   const TLX_LABEL = { mental: '知的・知覚的要求', physical: '身体的要求', temporal: 'タイムプレッシャー', performance: '作業成績', effort: '努力', frustration: 'フラストレーション' };
+  // SUS は、元の質問紙（日本語訳 SUS rev1）の表のまま、sus/sus-ja.html を同じく埋め込んで出す。訳の下線部（「支援機器」）は
+  // 置き換えてよいので、item.target（評価の対象の呼び方．既定は「システム」）を URL で渡す。答えは sus_01〜sus_10 の生の値で、スコアはここで足す
   const BUILTIN = {
-    'nasa-tlx': { label: 'NASA-TLX', page: 'tlx/nasatlx-ja.html?embed=1' },
-    'raw-tlx': { label: 'NASA-TLX（評定のみ）', page: 'tlx/nasatlx-ja.html?embed=1&raw=1' },
-    sus: { label: 'SUS', form: susForm, extra: susScore },
+    'nasa-tlx': { label: 'NASA-TLX', page: () => 'tlx/nasatlx-ja.html?embed=1', msg: 'ahnotation-tlx', rows: tlxRows },
+    'raw-tlx': { label: 'NASA-TLX（評定のみ）', page: () => 'tlx/nasatlx-ja.html?embed=1&raw=1', msg: 'ahnotation-tlx', rows: tlxRows },
+    sus: { label: 'SUS', page: item => `sus/sus-ja.html?embed=1&target=${encodeURIComponent(item.target || 'システム')}`, msg: 'ahnotation-sus', rows: susRows },
   };
-  // SUS：日本語訳 SUS rev1 の 10 項目と教示を SurveyJS の定義にして出す（5 段階）。訳の下線部（「支援機器」）は
-  // 置き換えてよいので、item.target（評価の対象の呼び方．既定は「システム」）を入れる。教示は画面で答える形に合わせ、
-  // 「数字を○で囲んで」を「数字を選んで」に、「3 点をつけて」を「3 を選んで」にし、作業用の欄の注意を除いた
-  const SUS_ITEMS = [
-    'この{t}はしょっちゅう使いたくなるだろうと感じた．',
-    'この{t}は必要以上に複雑だと感じた．',
-    'この{t}は使いやすいと感じた．',
-    'この{t}を使えるようになるためには専門職の助けが要るだろうと思った．',
-    'この{t}にはいろんな機能がうまくまとまっていると感じた．',
-    'この{t}にはちぐはぐな点が多すぎると感じた．',
-    'この{t}の使い方はたいていの人がすぐに身につけるだろうと感じた．',
-    'この{t}はとても扱いづらいと感じた．',
-    'この{t}を使いこなせると確信している．',
-    'この{t}を使い始められるまでに学ぶことが多かった．',
-  ];
+  const SUS_N = 10;
   const susName = k => `sus_${String(k + 1).padStart(2, '0')}`;
-  function susForm(item) {
-    const t = item.target || 'システム';
-    const esc = x => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    return { elements: [
-      { type: 'html', name: 'sus_lead', html: `<p>今使ったばかりの${esc(t)}について，下の質問に感じたことを「まったくそうは思わない」から「まったくそう思う」までの 5 段階評価の数字を選んで答えてください．総ての質問に，考えこまないで，直感的に評価してください．答えられない質問には 3 を選んでください．</p>` },
-      ...SUS_ITEMS.map((q, k) => ({ type: 'rating', name: susName(k), title: q.replace('{t}', t), rateMin: 1, rateMax: 5, minRateDescription: 'まったくそうは思わない', maxRateDescription: 'まったくそう思う' })),
-    ] };
-  }
   // SUS スコア（0〜100）：評点を x として奇数番目は x − 1、偶数番目は 5 − x、未回答は x = 3 とし、合計に 2.5 をかける（rev1 の算出法）
   function susScore(data) {
     let sum = 0;
-    SUS_ITEMS.forEach((_q, k) => { const v = Number(data[susName(k)]); const x = v >= 1 && v <= 5 ? v : 3; sum += k % 2 === 0 ? x - 1 : 5 - x; });
+    for (let k = 0; k < SUS_N; k++) { const v = Number(data[susName(k)]); const x = v >= 1 && v <= 5 ? v : 3; sum += k % 2 === 0 ? x - 1 : 5 - x; }
     return [['sus_score', sum * 2.5, 'SUS スコア（0〜100．奇数番目は x − 1，偶数番目は 5 − x の合計 × 2.5）']];
+  }
+  function susRows(head, row, titles) {
+    const data = {}, rows = [];
+    head.forEach((c, k) => { if (/^sus_\d+$/.test(c)) { data[c] = row[k]; rows.push([c, cell(row[k]), (Array.isArray(titles) && titles[k]) || '']); } });
+    return { start: row[head.indexOf('start_iso')] || '', end: row[head.indexOf('end_iso')] || '', rows: [...rows, ...susScore(data)] };
   }
   // 渡された列と値（head・row）を回答の行にする。参加者などの欄（URL で渡していないので空）は除き、時刻は start_iso・end_iso の列に入れる
   function tlxRows(head, row) {
@@ -101,13 +86,13 @@
   function runPage(item, b) {
     const box = openBox('ahSurveyBox ahTlxBox');
     const frame = document.createElement('iframe');
-    frame.className = 'ahTlxFrame'; frame.title = b.label; frame.src = b.page;
+    frame.className = 'ahTlxFrame'; frame.title = b.label; frame.src = b.page(item);
     box.appendChild(frame);
     return new Promise(ok => {
       const onMsg = e => {
-        if (e.source !== frame.contentWindow || !e.data || e.data.type !== 'ahnotation-tlx' || !Array.isArray(e.data.head) || !Array.isArray(e.data.row)) return;
+        if (e.source !== frame.contentWindow || !e.data || e.data.type !== b.msg || !Array.isArray(e.data.head) || !Array.isArray(e.data.row)) return;
         window.removeEventListener('message', onMsg);
-        const r = tlxRows(e.data.head, e.data.row);
+        const r = b.rows(e.data.head, e.data.row, e.data.titles);
         closeBox(box);
         ok({ id: item.id, rows: r.rows.map(([q, v, t]) => [item.id, q, v, t, r.start, r.end]) });
       };
@@ -172,15 +157,13 @@
   const closeBox = box => { box.hidden = true; box.innerHTML = ''; };
   // item：{ form（定義の JSON）か builtin（雛形の名前．SUS なら target も）, id（表の survey 列）}。答え終わると { id, rows（COLS の行）} を返す。
   // 画面を覆う箱（#ahSurvey）に出し、答え終わったら消す
-  // 同梱の雛形は、元のページを埋め込むもの（page）と、SurveyJS の定義を組み立てるもの（form．extra は回答から足す行）がある
   async function run(item) {
-    let form = item.form, extra = null;
     if (item.builtin) {
       const b = BUILTIN[item.builtin];
       if (!b) throw new Error(`同梱のアンケート「${item.builtin}」はありません`);
-      if (b.page) return runPage(item, b);
-      form = b.form(item); extra = b.extra;
+      return runPage(item, b);
     }
+    const form = item.form;
     const Survey = await load();
     const model = new Survey.Model(withDefaults(form));
     model.applyTheme(THEME);
@@ -192,7 +175,7 @@
     return new Promise(ok => {
       model.onComplete.add(s => {
         const end = new Date().toISOString(), data = s.data;
-        const rows = [...answerRows(s, data), ...(extra ? extra(data) : [])].map(([q, v, t]) => [item.id, q, v, t, start, end]);
+        const rows = answerRows(s, data).map(([q, v, t]) => [item.id, q, v, t, start, end]);
         closeBox(box);
         ok({ id: item.id, rows, data });
       });
@@ -202,5 +185,5 @@
   const builtinLabel = name => (BUILTIN[name] ? BUILTIN[name].label : name);
   const csv = rows => _.toCSV(COLS, rows);
 
-  _.survey = { load, run, withDefaults, answerRows, tlxRows, susForm, susScore, builtinLabel, csv, BUILTIN_NAMES: Object.keys(BUILTIN), COLS };
+  _.survey = { load, run, withDefaults, answerRows, tlxRows, susScore, builtinLabel, csv, BUILTIN_NAMES: Object.keys(BUILTIN), COLS };
 })();

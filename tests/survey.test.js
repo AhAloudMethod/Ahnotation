@@ -1,4 +1,4 @@
-// 画面の中のアンケート（core/survey.js と core/experiment.js）：実験フォルダの定義（form．SurveyJS）と同梱の雛形（raw-tlx・nasa-tlx．元の tlx/nasatlx-ja.html の埋め込み．sus．SurveyJS）を画面に重ねて出し、
+// 画面の中のアンケート（core/survey.js と core/experiment.js）：実験フォルダの定義（form．SurveyJS）と同梱の雛形（raw-tlx・nasa-tlx．元の tlx/nasatlx-ja.html の埋め込み．sus．元の質問紙を写した sus/sus-ja.html の埋め込み）を画面に重ねて出し、
 // 回答を試行の zip の _survey.csv（1 行 1 設問）に入れる。既定（必須・7 段階）、スライダーを動かさなかったときの空の値、欄への文字の入力、
 // URL のアンケートとの混在、答える前に抜けたときの zip の書き出し、定義の誤りの検査を見る
 const { chromium } = require('playwright-core');
@@ -92,6 +92,7 @@ const BADFORM = makeFolder('survey_bad', {
   const ORDER = ['mental', 'physical', 'temporal', 'performance', 'effort', 'frustration'];
   const NAMES = ['知的・知覚的要求', '身体的要求', 'タイムプレッシャー', '作業成績', '努力', 'フラストレーション'];
   const tlx = () => p.frameLocator('#ahSurvey iframe.ahTlxFrame');
+  const sus = tlx;   // SUS も同じ箱の iframe（sus/sus-ja.html）
   const rateAll = async vals => { await tlx().locator('#t_0_5').waitFor(); for (const [k, v] of Object.entries(vals)) await tlx().locator(`#t_${ORDER.indexOf(k)}_${v}`).click(); };
   const pickPairs = async () => {
     for (let k = 0; k < 15; k++) {
@@ -245,8 +246,8 @@ const BADFORM = makeFolder('survey_bad', {
   await runTrial();
   check('SUS のボタンの文言は「SUS に答える」', (await p.$eval('#expSurvey', b => b.textContent)) === 'SUS に答える');
   await p.click('#expSurvey');
-  await p.waitForSelector('#ahSurvey .sd-question');
-  const susTitles = await p.$$eval('#ahSurvey .sd-question__title', es => es.map(e => e.textContent));
+  await sus().locator('td.q').first().waitFor();
+  const susTitles = await sus().locator('td.q').allTextContents();
   check('試行の SUS：target（評価方式）で「この支援機器」を置き換えた 10 問を出す', susTitles.length === 10 && susTitles[0].includes('この評価方式はしょっちゅう使いたくなる') && susTitles[9].includes('この評価方式を使い始められるまで'), JSON.stringify(susTitles.slice(0, 2)));
   await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.keyboard.press('Control+Shift+KeyE')]);
   await p.waitForTimeout(300);
@@ -272,24 +273,27 @@ const BADFORM = makeFolder('survey_bad', {
   check('変換した定義：回答を行にする（チェックボックスのグリッドは行ごとの値、答えていない設問は空の値）',
     gget('q03') === 'ある' && gget('q07.本番') === 'ホイール' && gget('q07.練習') === '' && gget('q01') === '' && !gfRows.some(r => r[1].startsWith('section') || r[1] === 'answer') && gfRows.length === 12, JSON.stringify(gfRows.map(r => r.slice(1, 3))));
 
-  // ---- SUS（同梱．日本語訳 SUS rev1）：5 段階・両端のラベル・必須、スコアは奇数番目 x − 1、偶数番目 5 − x の合計 × 2.5
+  // ---- SUS（同梱．日本語訳 SUS rev1）：元の質問紙の表（10 問 × 1〜5）を埋め込み、押した数字を○で囲む。必須、スコアは奇数番目 x − 1、偶数番目 5 − x の合計 × 2.5
   await p.evaluate(() => { document.documentElement.dataset.theme = ''; window.__sus = AH._.survey.run({ builtin: 'sus', id: 'sus' }); });
-  await p.waitForSelector('#ahSurvey .sd-question');
-  const susUi = await p.evaluate(() => ({ q: document.querySelectorAll('#ahSurvey .sd-question.sd-question--rating, #ahSurvey .sd-question[data-name^="sus_"]').length,
-    items: document.querySelectorAll('#ahSurvey .sd-rating__item').length, lead: document.querySelector('#ahSurvey .sd-html').textContent,
-    first: document.querySelector('#ahSurvey .sd-question__title').textContent, text: document.getElementById('ahSurvey').textContent }));
-  check('SUS：10 問 × 5 段階、両端のラベル、target が無ければ「システム」、教示を出す',
-    susUi.items === 50 && susUi.first.includes('このシステムはしょっちゅう') && susUi.lead.startsWith('今使ったばかりのシステムについて') && susUi.text.includes('まったくそうは思わない') && susUi.text.includes('まったくそう思う'), JSON.stringify(susUi));
-  await done();
-  check('SUS：答えずに完了できない（必須）', (await p.locator('#ahSurvey .sd-question--error').count()) === 10);
+  await sus().locator('td.q').first().waitFor();
+  const susUi = { src: await p.$eval('#ahSurvey iframe.ahTlxFrame', f => f.getAttribute('src')), cells: await sus().locator('td.v button').count(),
+    first: await sus().locator('td.q').first().textContent(), lead: await sus().locator('.lead').textContent(), text: await sus().locator('body').textContent() };
+  check('SUS：元の質問紙の表（10 問 × 5 段階、両端のラベル）、target が無ければ「システム」、教示を出す',
+    susUi.src === 'sus/sus-ja.html?embed=1&target=%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0' && susUi.cells === 50 && susUi.first.includes('このシステムはしょっちゅう') && susUi.lead.startsWith('今使ったばかりのシステムについて')
+    && susUi.text.includes('まったくそうは思わない') && susUi.text.includes('まったくそう思う') && !susUi.text.includes('作業用'), JSON.stringify(susUi));
+  await sus().locator('#send').click();
+  check('SUS：答えずに送れない（必須．答えていない行を示す）', (await sus().locator('tr.miss').count()) === 10 && (await p.locator('#ahSurvey iframe').count()) === 1);
   const SUSV = [5, 1, 4, 2, 3, 3, 4, 2, 5, 1];   // (4+3+2+3+4) + (4+3+2+3+4) = 32 → 80
-  const qs = await p.locator('#ahSurvey .sd-question').filter({ has: p.locator('.sd-rating__item') }).all();
-  for (const [k, q] of qs.entries()) await q.locator('.sd-rating__item').nth(SUSV[k] - 1).click();
-  await done();
+  const susRowsEl = await sus().locator('tbody tr').all();
+  for (const [k, r] of susRowsEl.entries()) await r.locator('td.v button').nth(SUSV[k] - 1).click();
+  await susRowsEl[0].locator('td.v button').nth(3).click(); await susRowsEl[0].locator('td.v button').nth(4).click();   // 選び直せる
+  check('SUS：押した数字だけを○で囲む', (await sus().locator('button[aria-checked="true"]').count()) === 10 && (await susRowsEl[0].locator('button[aria-checked="true"]').textContent()) === '5');
+  await sus().locator('#send').click();
   const susRows = await p.evaluate(() => window.__sus.then(r => r.rows));
   const sget = q => (susRows.find(r => r[1] === q) || [])[2];
-  check('SUS：回答は sus_01〜sus_10 に生の値、sus_score に 0〜100 のスコア',
-    sget('sus_01') === 5 && sget('sus_10') === 1 && sget('sus_score') === 80 && susRows.length === 11 && susRows.every(r => r[0] === 'sus'), JSON.stringify(susRows.map(r => r.slice(1, 3))));
+  check('SUS：回答は sus_01〜sus_10 に生の値（設問の文つき）、sus_score に 0〜100 のスコア',
+    sget('sus_01') === 5 && sget('sus_10') === 1 && sget('sus_score') === 80 && susRows.length === 11 && susRows.every(r => r[0] === 'sus' && r[4] && r[5])
+    && susRows[0][3] === 'このシステムはしょっちゅう使いたくなるだろうと感じた．' && !(await p.evaluate(() => !document.getElementById('ahSurvey').hidden)), JSON.stringify(susRows.map(r => r.slice(1, 4))));
   check('SUS スコア：未回答は 3 とする（rev1 の算出法）', await p.evaluate(() => AH._.survey.susScore({ sus_01: 5 })[0][1] === 55));
 
   check('ページのエラーが無い', !errs.length, errs.join(' / '));
