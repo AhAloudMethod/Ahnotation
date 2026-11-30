@@ -97,7 +97,7 @@ modes/                入力方式（読み込み順が「入力方式」の選�
 sam/                  SAM の原典画像
 vendor/               同梱した外部ライブラリ（vosk.js，SurveyJS）
 survey/               画面の中のアンケートの見た目（ah-survey.css）
-tools/                補助スクリプト（vosk-model.js：Vosk のモデルを用意する．exp-check.js：実験フォルダを検査する．build-collect.js：collect-tools.zip を作る．voiced-why.js：発声の帯が出ない理由を録画から調べる（npm run voiced-why -- <録画>））
+tools/                補助スクリプト（pad-check.html：ジョイスティックが効かないときの切り分け（ブラウザで開く）．vosk-model.js：Vosk のモデルを用意する．exp-check.js：実験フォルダを検査する．build-collect.js：collect-tools.zip を作る．voiced-why.js：発声の帯が出ない理由を録画から調べる（npm run voiced-why -- <録画>））
   collect/            回収ツール（bat，設定.json の見本，collect.js，aggregate.js，lib.js）
   alpha/              分析者間の一致度（alpha.js．npm run alpha -- <実験フォルダ>）
   gform/              Google フォームを画面の中のアンケートの定義に移す（export.gs，convert.js）
@@ -431,6 +431,8 @@ Excel（専用の方式とカスタムの Excel）のセルには，1〜9 に加
 ### コントローラー（ゲームパッド）
 
 ジョイスティックやスライダーの機器（自作の基板など）を Gamepad API で読む．機器のボタンを押すと，ブラウザが機器を認識する．
+
+ジョイスティックが効かないときは，Ahnotation と同じブラウザで `tools/pad-check.html` を開く．ブラウザに機器が見えるか，軸とボタンが動くか，Ahnotation の保存済み設定，Ahnotation が選ぶ機器，実験設定の `padJoy` を順に調べ，原因の候補を「診断」に出す．結果はテキストで保存できる．
 
 #### 機器との約束
 

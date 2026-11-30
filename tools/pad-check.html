@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>コントローラーの確認</title>
+<!--
+  ジョイスティックが効かないときの切り分け用ページ。Ahnotation の index.html と同じブラウザで、ファイルを直接開く。
+  上から順に「ブラウザに機器が見えるか → 軸とボタンが動くか → Ahnotation の設定 → Ahnotation がどの機器を選ぶか → 実験設定」を確かめる。
+  file:// のページはブラウザの保存（localStorage）を共有するので、Ahnotation の設定（ahann_pad_*）をここから読める。
+  機器との約束と自動の割り当ては core/gamepad.js と同じ（値を変えたら両方を直す）。
+-->
+<style>
+  :root { --bg: #f7f5ef; --fg: #222; --muted: #777; --line: #d8d3c6; --ok: #1b7f5a; --ng: #b3261e; --warn: #a86b00; --card: #fff; --bar: #2a7a8c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 15px/1.6 "Yu Gothic UI", "Meiryo", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+  .muted { color: var(--muted); }
+  .ok { color: var(--ok); } .ng { color: var(--ng); } .warn { color: var(--warn); }
+  #verdict { font-size: 16px; border-width: 2px; }
+  #verdict.ok { border-color: var(--ok); } #verdict.ng { border-color: var(--ng); } #verdict.warn { border-color: var(--warn); }
+  #verdict li { margin: 4px 0; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { width: 15em; font-weight: normal; color: var(--muted); }
+  .dev { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+  .dev.joy { border-color: var(--bar); box-shadow: 0 0 0 1px var(--bar); }
+  .axes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; margin: 6px 0; }
+  .ax { display: flex; align-items: center; gap: 6px; font: 13px/1 Consolas, monospace; }
+  .bar { position: relative; flex: 1; height: 12px; background: #eee; border-radius: 3px; }
+  .bar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #999; }
+  .bar i { position: absolute; top: 0; bottom: 0; background: var(--bar); }
+  .btns span { display: inline-block; min-width: 24px; text-align: center; border: 1px solid var(--line); border-radius: 4px; margin: 2px; font: 12px/20px Consolas, monospace; }
+  .btns span.on { background: var(--bar); color: #fff; }
+  .checks span { display: inline-block; margin: 2px 10px 2px 0; }
+  .stage { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .square { position: relative; width: 140px; height: 140px; border: 1px solid #999; background: #fafafa; flex: none; }
+  .square::before, .square::after { content: ""; position: absolute; background: #ddd; }
+  .square::before { left: 50%; top: 0; bottom: 0; width: 1px; } .square::after { top: 50%; left: 0; right: 0; height: 1px; }
+  .dot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--bar); left: 50%; top: 50%; }
+  #log { max-height: 180px; overflow: auto; font: 12px/1.5 Consolas, monospace; background: #fafafa; border: 1px solid var(--line); padding: 6px; white-space: pre-wrap; }
+  button { font: inherit; padding: 4px 12px; margin: 2px 4px 2px 0; cursor: pointer; }
+  code { font-family: Consolas, monospace; background: #f0ede4; padding: 0 3px; border-radius: 3px; }
+  ol.steps li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>コントローラーの確認</h1>
+  <p class="muted">Ahnotation と同じブラウザで開く．機器のボタンを 1 回押してから，スティックを上下左右に倒し切る．判定は下の「診断」に出る．</p>
+
+  <section id="verdict"><h2>診断</h2><ul id="verdictList"><li class="muted">確認中…</li></ul></section>
+
+  <section>
+    <h2>1. ブラウザに見えている機器</h2>
+    <div id="devs"><p class="muted">まだ見えていない．機器のボタンを押す．</p></div>
+    <p class="muted">枠が青い機器を Ahnotation がジョイスティックに使う（下の 3 を参照）．「確認済み」は，このページを開いてから一度でも入った操作である．</p>
+  </section>
+
+  <section>
+    <h2>2. Ahnotation の保存済み設定</h2>
+    <table id="lsTable"></table>
+    <p><button id="resetPad">コントローラーの設定を既定に戻す</button><span class="muted">（ジョイスティック・スライダーを使う，機器は自動）</span></p>
+  </section>
+
+  <section>
+    <h2>3. Ahnotation が読む値</h2>
+    <div class="stage">
+      <div class="square" title="DARMA の四角平面と同じ向き（右＝快，上＝覚醒）"><div class="dot" id="dot"></div></div>
+      <table id="ahTable" style="flex:1; min-width: 260px"></table>
+    </div>
+  </section>
+
+  <section>
+    <h2>4. 実験設定（任意）</h2>
+    <p>実験で使う <code>experiment.json</code> と <code>setup.json</code> を選ぶと，各試行でジョイスティックが使えるかを調べる．</p>
+    <input type="file" id="cfgFiles" accept=".json,application/json" multiple>
+    <div id="cfgOut"></div>
+  </section>
+
+  <section>
+    <h2>5. 環境と記録</h2>
+    <table id="envTable"></table>
+    <h2 style="margin-top:12px">出来事</h2>
+    <div id="log"></div>
+    <p><button id="copyReport">結果をコピー</button><button id="saveReport">結果を保存（.txt）</button><span id="copyMsg" class="muted"></span></p>
+  </section>
+
+  <section>
+    <h2>機器が見えないとき</h2>
+    <ol class="steps">
+      <li>機器のボタン（AtomS3 なら本体の画面ボタン）を押す．ブラウザはボタンが押されるまで機器を見せない．</li>
+      <li>本体の LED の色を見る．緑：スティックとスライダーの両方が見つかった．黄：片方だけ．赤：どちらも無い（Grove の線を挿し直す）．LED が点かなければ USB を挿し直す．</li>
+      <li>Windows の「USB ゲーム コントローラーのセットアップ」（<kbd>Win</kbd>+<kbd>R</kbd> で <code>joy.cpl</code>）に <code>AH Annotator Pad (AtomS3)</code> が出るかを見る．出なければ OS に見えていない．</li>
+      <li>デバイス マネージャーで，ゲームコントローラーの代わりに「USB JTAG/serial debug unit」の COM ポートだけが出ていれば，本体が書き込みモードから戻っていない．USB を抜き差しする．シリアルモニタなどで本体の COM ポートを開け閉めすると，この状態になる．</li>
+      <li>別の USB ポート（ハブを使わず PC 本体の口）に挿す．</li>
+      <li>OS の <code>joy.cpl</code> では動くのにこのページで見えなければ，ブラウザを再起動する．ほかのブラウザ（Edge と Chrome）でも試す．</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+(() => {
+  // ---------- core/gamepad.js と同じ値 ----------
+  const DEAD = 0.08, JOY_GRAB = 0.5;
+  const EXPECT = 'AH Annotator Pad';
+  const JOY_MODES = { darma: 'DARMA', emujoy: 'EMuJoy', feeltrace: 'FEELTRACE', halolight: 'HaloLight', rcea: 'RCEA', ranktrace: 'RankTrace（縦だけ）', affectrank: 'AffectRank（8方向）' };
+  const CUSTOM_JOY_REPS = { plane: '四角平面', circle: '円', rank8: '8方向ボタン' };
+  const LS = ['ahann_pad_joy', 'ahann_pad_joydev', 'ahann_pad_slider', 'ahann_pad_sliderdev', 'ahann_pad_square'];
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const r2 = x => Math.round(x * 100) / 100;
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (_) { return undefined; } };
+  const t0 = performance.now();
+  const stamp = () => ((performance.now() - t0) / 1000).toFixed(1).padStart(6) + ' s';
+  const logLines = [];
+  function log(msg) { logLines.push(`${stamp()}  ${msg}`); $('log').textContent = logLines.join('\n'); $('log').scrollTop = 1e9; }
+
+  const hasApi = typeof navigator.getGamepads === 'function';
+  const list = () => { if (!hasApi) return []; try { return [...navigator.getGamepads()].filter(g => g && g.connected !== false); } catch (e) { return []; } };
+
+  // ---------- 機器ごとに、これまでに入った操作を覚える ----------
+  const seen = {};   // index → { id, right, left, up, down, btn0, btnAny, axesMoved, moveUnfocused, first, last }
+  function track(g) {
+    const s = seen[g.index] || (seen[g.index] = { id: g.id, right: false, left: false, up: false, down: false, btn0: false, btnAny: false, axesMoved: false, moveUnfocused: false, first: g.axes.slice(), maxDev: 0 });
+    s.id = g.id;
+    const a = g.axes;
+    if ((a[0] || 0) > 0.5) s.right = true;
+    if ((a[0] || 0) < -0.5) s.left = true;
+    if ((a[1] || 0) < -0.5) s.up = true;      // Gamepad API は下が＋
+    if ((a[1] || 0) > 0.5) s.down = true;
+    for (let i = 0; i < Math.min(2, a.length); i++) {
+      const d = Math.abs((a[i] || 0) - (s.first[i] || 0));
+      if (d > s.maxDev) s.maxDev = d;
+      if (d > 0.1) {
+        if (!s.axesMoved) log(`機器 ${g.index}：スティックの軸が動いた`);
+        s.axesMoved = true;
+        if (!document.hasFocus()) s.moveUnfocused = true;
+      }
+    }
+    if (g.buttons[0] && g.buttons[0].pressed && !s.btn0) { s.btn0 = true; log(`機器 ${g.index}：ボタン 0 が押された`); }
+    if (g.buttons.some(b => b && b.pressed)) s.btnAny = true;
+  }
+
+  // ---------- Ahnotation の自動の割り当て（core/gamepad.js の poll と同じ規則。ジョイスティックの分だけ） ----------
+  let autoJoy = null;
+  const stickOut = g => Math.max(Math.abs(g.axes[0] || 0), Math.abs(g.axes[1] || 0)) > DEAD;
+  function ahPick(gps) {
+    for (const g of gps) {
+      const a = g.axes;
+      if (autoJoy !== g.index && Math.max(Math.abs(a[0] || 0), Math.abs(a[1] || 0)) > JOY_GRAB) {
+        const cur = gps.find(x => x.index === autoJoy);
+        if (!cur || !stickOut(cur)) { if (autoJoy != null) log(`自動の割り当て：ジョイスティックを機器 ${g.index} に切り替えた`); autoJoy = g.index; }
+      }
+    }
+    if (!gps.some(g => g.index === autoJoy)) autoJoy = gps.length ? gps[0].index : null;
+    const use = lsGet('ahann_pad_joy') !== '0', dev = lsGet('ahann_pad_joydev') || '';
+    if (!use) return { use, dev, jp: null };
+    const byDev = dev ? gps.find(g => g.id === dev) : null;
+    return { use, dev, byDev: !!byDev, jp: byDev || gps.find(g => g.index === autoJoy) || null };
+  }
+
+  // ---------- 描画 ----------
+  let lastDevSig = '', frame = 0, everSeen = false;
+  function renderDevs(gps, jp) {
+    if (!gps.length) { $('devs').innerHTML = `<p class="muted">${everSeen ? '機器が外れた．' : 'まだ見えていない．機器のボタンを押す．'}</p>`; return; }
+    $('devs').innerHTML = gps.map(g => {
+      const s = seen[g.index];
+      const axes = g.axes.map((x, i) => {
+        const w = Math.min(50, Math.abs(x) * 50), l = x < 0 ? 50 - w : 50;
+        return `<span class="ax">${i}<span class="bar"><i style="left:${l}%;width:${w}%"></i></span>${(x >= 0 ? '+' : '') + x.toFixed(2)}</span>`;
+      }).join('');
+      const btns = g.buttons.slice(0, 16).map((b, i) => `<span class="${b && b.pressed ? 'on' : ''}">${i}</span>`).join('');
+      const mark = (ok, label) => `<span class="${ok ? 'ok' : 'muted'}">${ok ? '✔' : '・'} ${label}</span>`;
+      const name = g.id.includes(EXPECT) ? `<b>${esc(g.id)}</b>` : esc(g.id);
+      return `<div class="dev${jp && jp.index === g.index ? ' joy' : ''}">
+        <div>番号 <b>${g.index}</b>　${name}　<span class="muted">軸 ${g.axes.length} 本・ボタン ${g.buttons.length} 個・mapping「${esc(g.mapping || '')}」</span></div>
+        <div class="axes">${axes}</div><div class="btns">ボタン ${btns}</div>
+        <div class="checks">確認済み：${mark(s.right, '右（軸0＋）')}${mark(s.left, '左（軸0−）')}${mark(s.up, '上（軸1−）')}${mark(s.down, '下（軸1＋）')}${mark(s.btn0, 'ボタン0')}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderLs() {
+    const v = k => { const x = lsGet(k); return x === undefined ? '<span class="ng">読めない（ブラウザが保存を禁止）</span>' : x === null ? '<span class="muted">未保存（既定）</span>' : `<code>${esc(x)}</code>`; };
+    const joy = lsGet('ahann_pad_joy'), dev = lsGet('ahann_pad_joydev');
+    $('lsTable').innerHTML = `
+      <tr><th>ジョイスティックを使う</th><td>${v('ahann_pad_joy')} ${joy === '0' ? '<b class="ng">→ オフ．Ahnotation はスティックを無視する</b>' : '<span class="ok">→ オン</span>'}</td></tr>
+      <tr><th>ジョイスティックに使う機器</th><td>${v('ahann_pad_joydev')} ${dev ? (list().some(g => g.id === dev) ? '<span class="warn">→ この名前の機器に固定</span>' : '<span class="warn">→ この名前の機器はつながっていないので自動で選ぶ</span>') : '<span class="ok">→ 自動</span>'}</td></tr>
+      <tr><th>スライダーを使う</th><td>${v('ahann_pad_slider')}</td></tr>
+      <tr><th>スライダーに使う機器</th><td>${v('ahann_pad_sliderdev')}</td></tr>
+      <tr><th>角まで届かせる</th><td>${v('ahann_pad_square')}</td></tr>`;
+  }
+
+  function renderAh(pick) {
+    const jp = pick.jp;
+    let x = 0, y = 0;
+    if (jp && jp.axes.length >= 2) {
+      const d = q => (Math.abs(q) < DEAD ? 0 : clamp(q, -1, 1));
+      x = d(jp.axes[0] || 0); y = -d(jp.axes[1] || 0);
+    }
+    const reason = !pick.use ? '<span class="ng">使わない（設定がオフ）</span>' : !jp ? '<span class="ng">無し（機器が見えていない）</span>'
+      : `番号 ${jp.index}　${esc(jp.id)}　<span class="muted">（${pick.byDev ? '設定で固定' : '自動'}）</span>`;
+    $('ahTable').innerHTML = `
+      <tr><th>ジョイスティックに使う機器</th><td>${reason}</td></tr>
+      <tr><th>横 x（右＝＋，遊び ${DEAD}）</th><td>${jp ? x.toFixed(2) : '—'}</td></tr>
+      <tr><th>縦 y（上＝＋）</th><td>${jp ? y.toFixed(2) : '—'}</td></tr>
+      <tr><th>DARMA の値（快・覚醒）</th><td>${jp ? `${r2(5 + x * 4)}・${r2(5 + y * 4)}` : '—'}</td></tr>`;
+    $('dot').style.left = (50 + x * 50) + '%'; $('dot').style.top = (50 - y * 50) + '%';
+    $('dot').style.opacity = jp ? 1 : 0.2;
+  }
+
+  function renderEnv() {
+    const ua = navigator.userAgentData ? navigator.userAgentData.brands.map(b => `${b.brand} ${b.version}`).join(', ') : '';
+    let policy = '不明';
+    try { if (document.featurePolicy) policy = document.featurePolicy.allowsFeature('gamepad') ? '許可' : '禁止'; } catch (_) {}
+    $('envTable').innerHTML = `
+      <tr><th>ブラウザ</th><td>${esc(ua || navigator.userAgent)}</td></tr>
+      <tr><th>Gamepad API</th><td>${hasApi ? '<span class="ok">ある</span>' : '<span class="ng">無い</span>'}</td></tr>
+      <tr><th>gamepad の使用</th><td>${policy}</td></tr>
+      <tr><th>ページの開き方</th><td>${esc(location.protocol)}</td></tr>
+      <tr><th>このページにフォーカス</th><td>${document.hasFocus() ? 'ある' : '<span class="warn">無い（別のウィンドウを触っている）</span>'}</td></tr>`;
+  }
+
+  // ---------- 診断 ----------
+  function diagnose(gps, pick) {
+    const items = [];   // [level, text]  level: ng | warn | ok
+    const devs = Object.values(seen);
+    if (!hasApi) items.push(['ng', 'このブラウザは Gamepad API を持たない．Edge か Chrome の新しい版で開く．']);
+    else if (!gps.length && !everSeen) items.push(['ng', 'ブラウザに機器が見えていない．機器のボタンを押す．それでも出なければ下の「機器が見えないとき」を上から試す．']);
+    else if (!gps.length) items.push(['ng', '機器が外れた（一度は見えていた）．USB の線と挿し口を確かめる．']);
+    if (gps.length && !gps.some(g => g.id.includes(EXPECT))) items.push(['warn', `<code>${EXPECT} (AtomS3)</code> が見えない．見えている機器が目的の機器かを名前で確かめる．`]);
+    if (gps.length > 1) items.push(['warn', `機器が ${gps.length} 台見えている．Ahnotation は初め番号のいちばん小さい機器をジョイスティックに使う．目的の機器のスティックを大きく倒すと切り替わるが，固定するなら Ahnotation の「設定」→「コントローラー」で機器を選ぶ．`]);
+    for (const g of gps) if (g.axes.length < 2) items.push(['ng', `機器 ${g.index} は軸が ${g.axes.length} 本しかない．ジョイスティックには軸 0・1 が要る．`]);
+    for (const [i, s] of Object.entries(seen)) {
+      if (!gps.some(g => g.index === +i)) continue;
+      if (s.btnAny && !s.axesMoved) items.push(['warn', `機器 ${i}：ボタンは入るが，スティックの軸が動いていない（最大の変化 ${s.maxDev.toFixed(2)}）．スティックを倒し切る．それでも動かなければ，本体の LED が黄か赤（Joystick2 が見つからない）でないか，Grove の線を確かめる．`]);
+      if (s.axesMoved && !(s.right && s.left && s.up && s.down)) items.push(['warn', `機器 ${i}：上下左右のうち確認できていない向きがある．倒し切っても 0.5 を超えなければ，スティックの範囲が狭い．`]);
+    }
+    if (pick.use === false) items.push(['ng', 'Ahnotation の「ジョイスティックを使う」がオフ（<code>ahann_pad_joy = 0</code>）．上の「コントローラーの設定を既定に戻す」を押すか，Ahnotation の「設定」でオンにする．実験モードでは実験設定の <code>padJoy</code> がこの値を上書きする（4 を参照）．']);
+    if (pick.dev && pick.byDev && pick.jp && seen[pick.jp.index] && !seen[pick.jp.index].axesMoved && devs.some(s => s.axesMoved)) items.push(['ng', 'Ahnotation のジョイスティックが，スティックを動かしていない別の機器に固定されている．「コントローラーの設定を既定に戻す」で自動に戻す．']);
+    if (cfgIssues.length) for (const t of cfgIssues) items.push(['ng', t]);
+    const jpSeen = pick.jp && seen[pick.jp.index];
+    if (!items.some(i => i[0] === 'ng') && jpSeen && jpSeen.axesMoved) {
+      items.push(['ok', '機器・ブラウザ・Ahnotation の設定に問題は見つからない．3 の点がスティックに付いて動けば，Ahnotation も同じ値を読む．']);
+      items.push(['ok', 'それでも Ahnotation で効かなければ次を確かめる：方式がジョイスティック対応か（DARMA，EMuJoy，FEELTRACE，HaloLight，RCEA，RankTrace，AffectRank，カスタムの四角平面・円・8方向）．記録オン（R かボタン 0）にしたか．視聴（評価の見直し）の間はスティックが効かない．']);
+      if (jpSeen.moveUnfocused) items.push(['ok', 'このページにフォーカスが無い間もスティックの値を読めた（動画の別ウィンドウを触っていても読める）．']);
+      else items.push(['warn', 'フォーカスが無い間に読めるかは未確認．動画を別ウィンドウに出す実験なら，別のウィンドウをクリックしてからスティックを動かし，1 の値が動くかを見る．']);
+    }
+    if (!items.length) items.push(['warn', '機器は見えている．スティックを上下左右に倒し切り，ボタン 0 を押す．']);
+    const lv = items.some(i => i[0] === 'ng') ? 'ng' : items.some(i => i[0] === 'warn') ? 'warn' : 'ok';
+    $('verdict').className = lv;
+    $('verdictList').innerHTML = items.map(([l, t]) => `<li class="${l}">${l === 'ng' ? '✖' : l === 'warn' ? '▲' : '✔'} ${t}</li>`).join('');
+    lastItems = items;
+  }
+  let lastItems = [];
+
+  // ---------- 実験設定 ----------
+  let cfgIssues = [];
+  $('cfgFiles').addEventListener('change', async e => {
+    let exp = null, setup = null; const errs = [];
+    for (const f of e.target.files) {
+      try { const j = JSON.parse(await f.text()); if (j.participants) exp = j; else if (j.settings || j.videos) setup = j; else errs.push(`${f.name}：experiment.json でも setup.json でもない`); }
+      catch (err) { errs.push(`${f.name}：JSON として読めない（${err.message}）`); }
+    }
+    cfgIssues = [];
+    const rows = [];
+    const base = { padJoy: true, ...((exp && exp.settings) || {}), ...((setup && setup.settings) || {}) };
+    if (setup) rows.push(`<p>setup.json の <code>padJoy</code>：${setup.settings && 'padJoy' in setup.settings ? `<code>${setup.settings.padJoy}</code>` : '書いていない（既定 true）'}</p>`);
+    if (exp) {
+      const trs = [];
+      for (const [pid, trials] of Object.entries(exp.participants || {})) (trials || []).forEach((t, k) => {
+        const pj = 'padJoy' in ((t && t.settings) || {}) ? t.settings.padJoy : base.padJoy;
+        const mode = (t && t.mode) || '';
+        // カスタム：四角平面・円は時間連続でキーボード以外の入力のとき、8方向ボタンはいつも（modes/custom.js の joyMode と normalize）
+        const o = { rep: 'plane', time: 'cont', input: 'mouse', ...((t && t.options) || {}) };
+        const customJoy = o.rep === 'rank8' || ((o.rep === 'plane' || o.rep === 'circle') && o.time === 'cont' && o.input !== 'keyboard');
+        const joyMode = JOY_MODES[mode] || (mode === 'custom' && customJoy ? `カスタム（${CUSTOM_JOY_REPS[o.rep]}）` : null);
+        if (!pj) cfgIssues.push(`実験設定で ${pid} の試行 ${k + 1} は <code>padJoy: false</code>．この試行ではジョイスティックが効かない．`);
+        trs.push(`<tr><td>${esc(pid)}</td><td>${k + 1}${t.practice ? '（練習）' : ''}</td><td>${esc(mode)}</td><td>${joyMode ? `<span class="ok">${esc(joyMode)}</span>` : '<span class="warn">スティックを使わない方式</span>'}</td><td class="${pj ? 'ok' : 'ng'}">${pj ? 'オン' : 'オフ'}</td><td>${esc((t && t.video) || '')}</td></tr>`);
+      });
+      rows.push(`<table><tr><th style="width:auto">参加者</th><th style="width:auto">試行</th><th style="width:auto">方式</th><th style="width:auto">スティック対応</th><th style="width:auto">padJoy</th><th style="width:auto">動画</th></tr>${trs.join('')}</table>`);
+    }
+    if (!exp && !setup && !errs.length) rows.push('<p class="muted">ファイルが選ばれていない．</p>');
+    $('cfgOut').innerHTML = errs.map(t => `<p class="ng">${esc(t)}</p>`).join('') + rows.join('');
+    log(`実験設定を読んだ：${[...e.target.files].map(f => f.name).join(', ')}`);
+  });
+
+  // ---------- 操作 ----------
+  $('resetPad').addEventListener('click', () => {
+    if (!confirm('Ahnotation のコントローラーの設定（ジョイスティック・スライダーを使う，機器は自動）を既定に戻しますか．\nAhnotation を開いているなら，戻した後に再読み込みする．')) return;
+    try { localStorage.setItem('ahann_pad_joy', '1'); localStorage.setItem('ahann_pad_slider', '1'); localStorage.setItem('ahann_pad_joydev', ''); localStorage.setItem('ahann_pad_sliderdev', ''); log('コントローラーの設定を既定に戻した'); }
+    catch (e) { alert('ブラウザの保存に書けなかった：' + e.message); }
+    renderLs();
+  });
+
+  function report() {
+    const gps = list();
+    const lines = ['# コントローラーの確認', `日時: ${new Date().toLocaleString()}`, `ブラウザ: ${navigator.userAgent}`, `Gamepad API: ${hasApi}`, ''];
+    lines.push('## 診断'); for (const [l, t] of lastItems) lines.push(`${l === 'ng' ? 'NG' : l === 'warn' ? '注意' : 'OK'}  ${t.replace(/<[^>]+>/g, '')}`);
+    lines.push('', '## 機器');
+    if (!gps.length) lines.push('（見えていない）');
+    for (const g of gps) {
+      const s = seen[g.index] || {};
+      lines.push(`[${g.index}] ${g.id}  軸 ${g.axes.length}・ボタン ${g.buttons.length}・mapping "${g.mapping || ''}"`);
+      lines.push(`    軸: ${g.axes.map(x => x.toFixed(2)).join(', ')}`);
+      lines.push(`    確認済み: 右 ${!!s.right} 左 ${!!s.left} 上 ${!!s.up} 下 ${!!s.down} ボタン0 ${!!s.btn0} フォーカス無しで動いた ${!!s.moveUnfocused}`);
+    }
+    lines.push('', '## Ahnotation の保存済み設定'); for (const k of LS) lines.push(`${k} = ${JSON.stringify(lsGet(k))}`);
+    const p = ahPick(gps); lines.push('', `Ahnotation のジョイスティック: ${p.jp ? `[${p.jp.index}] ${p.jp.id}` : 'なし'}`);
+    lines.push('', '## 出来事', ...logLines);
+    return lines.join('\n');
+  }
+  $('copyReport').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(report()); $('copyMsg').textContent = 'コピーした'; }
+    catch (_) { $('copyMsg').textContent = 'コピーできなかった．「結果を保存」を使う'; }
+  });
+  $('saveReport').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([report()], { type: 'text/plain' }));
+    a.download = `pad-check_${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}.txt`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  // ---------- 接続・切断 ----------
+  window.addEventListener('gamepadconnected', e => { everSeen = true; log(`つながった：[${e.gamepad.index}] ${e.gamepad.id}（軸 ${e.gamepad.axes.length}・ボタン ${e.gamepad.buttons.length}）`); });
+  window.addEventListener('gamepaddisconnected', e => { log(`外れた：[${e.gamepad.index}] ${e.gamepad.id}`); delete seen[e.gamepad.index]; });
+  window.addEventListener('focus', () => log('このページにフォーカスが来た'));
+  window.addEventListener('blur', () => log('このページのフォーカスが外れた'));
+  log(hasApi ? '開いた．機器のボタンを押す' : '開いた．Gamepad API が無い');
+
+  // ---------- 毎フレーム ----------
+  function tick() {
+    const gps = list();
+    if (gps.length) everSeen = true;
+    for (const g of gps) track(g);
+    const pick = ahPick(gps);
+    const sig = gps.map(g => g.index + g.id).join('|');
+    if (sig !== lastDevSig) { lastDevSig = sig; renderLs(); }
+    renderDevs(gps, pick.jp);
+    renderAh(pick);
+    if (++frame % 15 === 0) { renderEnv(); diagnose(gps, pick); }
+    requestAnimationFrame(tick);
+  }
+  renderLs(); renderEnv(); diagnose([], { use: lsGet('ahann_pad_joy') !== '0' });
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
