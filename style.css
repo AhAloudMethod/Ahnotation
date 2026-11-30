@@ -101,6 +101,14 @@ body[data-side=narrow]{--side:240px} body[data-side=wide]{--side:340px}
 .tl #tlGrip::before{content:'';position:absolute;left:16px;right:16px;top:4px;height:4px;border-radius:2px;background:var(--line)}
 .tl #tlGrip:hover::before,.tl #tlGrip.drag::before{background:var(--val)}
 body.noTl .tl{display:none}
+/* 動画のシークバー：評価グラフを閉じているときだけ動画の下に出す（グラフを開いているときはグラフでシークする）。
+   動画の行は動画より高いことが多いので、同じ欄に重ね、上の余白を動画の高さにする（core/layout.js の fitStage） */
+.seekBar{grid-area:stage;justify-self:center;align-self:start;width:100%;min-width:0;display:none}
+.seekBar input{width:100%;margin:0;display:block;accent-color:var(--val);cursor:pointer}
+body.noTl .seekBar{display:block}
+@media (max-width:900px){body.noTl main{grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"stage" "seek" "side" "under" "tl"} .seekBar{grid-area:seek}}
+body.noTl.pip main{grid-template-rows:minmax(0,1fr) auto auto auto;grid-template-areas:"side" "under" "tl" "seek"}
+body.pip .seekBar{grid-area:seek}
 body.f0 #tl{height:calc(var(--tlH,160px) + 56px)}
 /* 今の F0（ツールの列の上） */
 .f0Now{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 10px;margin-bottom:8px;font-variant-numeric:tabular-nums}

@@ -79,14 +79,17 @@
   // 動画欄の枠を動画の縦横比に合わせ、空いている範囲に収まる最大の大きさにする（黒帯を出さない）
   function fitStage() {
     const st = $('stage'), main = document.querySelector('main');
-    st.style.width = ''; st.style.height = '';
+    const bar = $('seekBar');
+    st.style.width = ''; st.style.height = ''; bar.style.width = ''; bar.style.marginTop = '';
     if (document.body.classList.contains('pip') || window.innerWidth <= 900) return;
     const ar = (video.videoWidth && video.videoHeight) ? video.videoWidth / video.videoHeight : 16 / 9;
     const cs = getComputedStyle(main);
     const cw = parseFloat(cs.gridTemplateColumns), ch = parseFloat(cs.gridTemplateRows);
     if (!(cw > 0 && ch > 0)) return;
-    const w = Math.min(cw, ch * ar);
-    st.style.width = Math.floor(w) + 'px'; st.style.height = Math.floor(w / ar) + 'px';
+    const barH = bar.offsetHeight ? bar.offsetHeight + 4 : 0;   // シークバーは動画と同じ欄の下端に置くので、その分を空ける
+    const w = Math.min(cw, Math.max(0, ch - barH) * ar), h = Math.floor(w / ar);
+    st.style.width = Math.floor(w) + 'px'; st.style.height = h + 'px';
+    bar.style.width = Math.floor(w) + 'px'; bar.style.marginTop = (h + 4) + 'px';
   }
 
   function resize() { if (_.fitTlHeight) _.fitTlHeight(); fitStage(); fitTools(); fitCanvas(tl); if (_.M && _.M.resize) _.M.resize(); refresh(); }

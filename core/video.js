@@ -75,7 +75,20 @@
     if (!S.data || !confirm(_.mod('この動画・方式の評価の値をすべて消して、初期値に戻します（Ctrl+Z で戻せます）。よろしいですか？'))) return;
     _.resetData();
   });
+  // 動画のシークバー（評価グラフを閉じているときに出す）。ドラッグ中は表示を動かさない。離したら Space・←→ がツールに届くようにフォーカスを外す
+  const seekRange = $('seekRange');
+  let seekDrag = false;
+  seekRange.addEventListener('pointerdown', () => { seekDrag = true; });
+  seekRange.addEventListener('input', () => seekTo(+seekRange.value));
+  seekRange.addEventListener('change', () => { seekDrag = false; seekRange.blur(); refresh(); });
+  document.addEventListener('pointerup', () => { seekDrag = false; });
+  function syncSeekBar() {
+    const d = S.meta.duration || 0;
+    seekRange.disabled = !d;
+    if (seekDrag || !d) return;
+    seekRange.max = d; seekRange.value = seekTarget();
+  }
   $('graphEdit').addEventListener('change', e => { addLog('graph_edit', { value: e.target.checked }); e.target.blur(); });
 
-  Object.assign(_, { seekTo, seekTarget, togglePlay, openVideoFile });
+  Object.assign(_, { seekTo, seekTarget, togglePlay, openVideoFile, syncSeekBar });
 })();

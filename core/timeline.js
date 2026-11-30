@@ -346,6 +346,7 @@
     const ct = _.seekTarget ? _.seekTarget() : t;
     $('clock').textContent = fmt(ct) + ' / ' + fmt(S.meta.duration);
     $('clock').dataset.out = S.meta.duration && !inRange(ct) ? '区間外' : '';
+    if (_.syncSeekBar) _.syncSeekBar();
     $('playBtn').textContent = video.paused ? '再生' : '停止';
     $('playBtn').dataset.rate = video.playbackRate !== 1 ? '×' + video.playbackRate : '';   // 1 以外の再生速度はボタンの角に出す
     $('armBox').hidden = writeMode() !== 'armed' || _.listenUsable();
