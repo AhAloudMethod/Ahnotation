@@ -573,7 +573,7 @@
       if (typeof s === 'string') return { url: fill(s) };
       if (s.url != null) return { url: fill(s.url), label: s.label };
       if (s.form != null) return { form: (X.cfg._forms || new Map()).get(s.form), id: s.id || s.form.split('/').pop().replace(/\.json$/i, ''), label: s.label };
-      return { builtin: s.builtin, id: s.id || s.builtin, label: s.label };
+      return { builtin: s.builtin, id: s.id || s.builtin, label: s.label, target: s.target };
     };
     const list = tpl => !tpl ? [] : (Array.isArray(tpl) ? tpl : [tpl]).map(item);
     return [...list(t.survey !== undefined ? t.survey : t.practice ? null : X.cfg.survey), ...(final ? list(X.cfg.finalSurvey) : [])];

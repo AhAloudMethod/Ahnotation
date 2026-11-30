@@ -29,7 +29,7 @@
   ];
   const DEF = Object.fromEntries(SETTINGS.map(s => [s.key, s.def]));
   // 画面の中で出す同梱のアンケート（core/survey.js の BUILTIN と同じ名前）
-  const SURVEY_BUILTINS = ['nasa-tlx', 'raw-tlx'];
+  const SURVEY_BUILTINS = ['nasa-tlx', 'raw-tlx', 'sus'];
   const VIDEO_KEYS = ['start', 'end', 'bin', 'label', 'edges', 'duration', 'ref', 'refVideo', 'novoice', 'labelZero'];   // labelZero：列の表記が 0 になる時刻（秒。ゲームのタイマーに合わせる）。ref：基準音声の時刻（秒。無ければ最初の声）。refVideo：基準音声の動画（フォルダからの相対パス。ref はこの動画の秒）。novoice：発声なしの区間 [[始め, 終わり（秒）], …]（PANAS。事前に印が付き、参加者は変えられない）
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 
@@ -100,16 +100,19 @@
     const isUrl = s => typeof s === 'string' && s !== '';
     // {pid} の無いアンケートの URL は、回答と参加者を結び付けられない（Google フォームの事前入力の URL に {pid} を入れる）。同じ URL は 1 回だけ警告する
     const noPid = new Set();
-    // 要素は URL（別のタブで開く）か、画面の中で出すアンケート { form: 定義の JSON のパス } か { builtin: 同梱の雛形の名前 }（core/survey.js）
+    // 要素は URL（別のタブで開く）か、画面の中で出すアンケート { form: 定義の JSON のパス } か { builtin: 同梱の雛形の名前 }（core/survey.js）。
+    // target（SUS の対象の呼び方）は文字列
     const optStr = x => x == null || typeof x === 'string';
-    const isItem = s => isUrl(s) || (isObj(s) && optStr(s.label) && optStr(s.id) && [s.url, s.form, s.builtin].filter(x => x != null).length === 1
+    const isItem = s => isUrl(s) || (isObj(s) && optStr(s.label) && optStr(s.id) && optStr(s.target) && [s.url, s.form, s.builtin].filter(x => x != null).length === 1
       && (s.url != null ? isUrl(s.url) : s.form != null ? isUrl(s.form) : SURVEY_BUILTINS.includes(s.builtin)));
     const chkSurvey = (v, where, key = 'survey') => {
       if (v == null || v === false) return;
       const items = isUrl(v) ? [v] : Array.isArray(v) && v.length && v.every(isItem) ? v : null;
       if (!items) {
         const bad = Array.isArray(v) ? v.find(s => isObj(s) && s.builtin != null && !SURVEY_BUILTINS.includes(s.builtin)) : null;
+        const badT = Array.isArray(v) ? v.find(s => isObj(s) && !optStr(s.target)) : null;
         errors.push(bad ? `${where}：${key} の builtin「${bad.builtin}」はありません（${SURVEY_BUILTINS.join('・')}）`
+          : badT ? `${where}：${key} の target（SUS の対象の呼び方）は文字列です`
           : `${where}：${key} は URL の文字列、URL（または { url, label }・{ form, label }・{ builtin, label }）の配列、false のどれかです`);
         return;
       }
