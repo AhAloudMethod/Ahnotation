@@ -13,8 +13,8 @@ if (!fs.existsSync(VID)) {
   if (r.status !== 0) process.exit(1);
 }
 
-const TESTS = ['structure', 'modes', 'features', 'layout', 'restore', 'samimg', 'fixes', 'vwin', 'spec', 'controls', 'voice', 'vosk', 'f0', 'axes', 'pad', 'listen', 'review', 'display', 'frame', 'fps-estimate', 'fps-file', 'custom', 'curve', 'export', 'panas', 'platform', 'novoice', 'experiment', 'expcheck', 'refvideo', 'zoom', 'speaker', 'import', 'experiment-prep', 'collect', 'voiced-why', 'inputlog', 'metrics', 'alpha', 'labelzero', 'survey', 'gform', 'pagezoom', 'tlsize'];
-const SERIAL = ['modes', 'listen', 'review', 'pad', 'controls', 'frame', 'vosk', 'custom', 'refvideo', 'speaker'];
+const TESTS = ['structure', 'modes', 'features', 'layout', 'restore', 'samimg', 'fixes', 'vwin', 'spec', 'controls', 'voice', 'vosk', 'f0', 'axes', 'pad', 'listen', 'review', 'display', 'frame', 'fps-estimate', 'fps-file', 'custom', 'curve', 'export', 'panas', 'platform', 'novoice', 'experiment', 'expcheck', 'refvideo', 'zoom', 'speaker', 'import', 'experiment-prep', 'collect', 'voiced-why', 'inputlog', 'metrics', 'alpha', 'labelzero', 'survey', 'gform', 'pagezoom', 'tlsize', 'passes'];
+const SERIAL = ['modes', 'listen', 'review', 'pad', 'controls', 'frame', 'vosk', 'custom', 'refvideo', 'speaker', 'passes'];
 const only = process.argv.slice(2);
 const BAD = [/\bFAIL\b/, /^\s*ERR /m, /ERRORS: (?!none)/, /errors: (?!none)/, /errs: '(?!none)/, /Error:/];
 const JOBS = Math.max(1, +process.env.AH_JOBS || 4);

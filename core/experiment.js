@@ -373,11 +373,13 @@
     if (Array.isArray(vnv) && vnv.length) S.meta.novoice_preset = vnv.map(x => [x[0], x[1]]); else delete S.meta.novoice_preset;
     S.meta.experiment = { ...(S.meta.experiment && S.meta.experiment.trial === i ? S.meta.experiment : {}),
       name: X.cfg.name, participant: X.pid, trial: i, n_trials: X.trials.length, practice: !!t.practice, condition: cond(t), settings: X.set, options: { ...S.meta.options } };
+    setPassAxis();
     if (r) {
       const ex = S.meta.experiment;
       delete ex.start_iso; delete ex.end_iso; delete ex.task; delete ex.partial;
       ex.redo = { n: r.n, prev_end_iso: r.prev_end_iso, task_ms_prev: r.task_ms_prev, from: r.from };
       addLog('exp_redo', { value: r.n, detail: JSON.stringify({ ...ex.redo, file: r.session ? r.session.name : '' }) });
+      setPassAxis();
       if (ph !== 'new') {   // 読み込んだ評価の区間のまま「開始」の覆いへ。録画の試行は、開いた録画を記録し、進行に区間が無ければ（別の PC）残す
         if (t.record) {
           const rec = openedRec(ex.record || {});
@@ -403,7 +405,8 @@
       if (err) { setState('error', err); return; }
       logTrial(X.range);
     }
-    setState(ph === 'ended' ? (nextTrial(i) >= 0 ? 'done' : 'finished') : ph === 'running' ? 'running' : 'ready');
+    const ps = passList(), pa = ps ? passAt(S.log) : null;
+    setState(ph === 'ended' ? (nextTrial(i) >= 0 ? 'done' : 'finished') : ph === 'running' ? (pa && pa.waiting ? 'pass' : 'running') : 'ready');
   }
   function logTrial(range) {
     const t = X.trials[X.i];
@@ -485,7 +488,49 @@
     logTrial(recRange(rec));
     setState('ready');
   }
-  const progText = () => { const t = X.trials[X.i]; return `${X.i + 1} / ${X.trials.length}${t.practice ? '　練習' : ''}${cond(t) ? '　' + cond(t) : ''}`; };
+  // ---------- 1 軸ずつの回（方式の options.passes．CARMA・RankTrace） ----------
+  // 1 つの試行の中で，passes の軸を順に評価する．「完了」で次の軸の回へ進み（覆いを出して動画の頭へ戻す），最後の回の「完了」で試行を終える．
+  // 今の回は，最後の task_start より後の exp_pass（回を終えた）の数で決める．exp_pass の後に pass_start が無ければ，次の回の覆いで止まっている
+  const passList = () => { const p = S.meta.options && S.meta.options.passes; return Array.isArray(p) && p.length > 1 ? p : null; };
+  const axName = k => _.ax(k).name;
+  function passAt(log) {
+    let k0 = log.length; for (let k = log.length - 1; k >= 0; k--) if (log[k].type === 'task_start' || log[k].type === 'exp_redo') { k0 = k; break; }
+    let n = 0, waiting = false;
+    for (let k = k0 + 1; k < log.length; k++) {
+      if (log[k].type === 'exp_pass') { n++; waiting = true; } else if (log[k].type === 'pass_start') waiting = false;
+    }
+    return { n, waiting };
+  }
+  // 回ごとの時間（task_start か pass_start から，exp_pass か task_end まで）．meta.experiment.passes に残す
+  function passTimes(ps) {
+    const log = S.log; let k0 = -1; for (let k = log.length - 1; k >= 0; k--) if (log[k].type === 'task_start') { k0 = k; break; }
+    const out = []; let w0 = k0 >= 0 ? log[k0].wall_ms : null;
+    for (let k = k0 + 1; k < log.length; k++) {
+      const ty = log[k].type;
+      if ((ty === 'exp_pass' || ty === 'task_end') && w0 != null) { out.push({ axis: ps[out.length], task_ms: +(log[k].wall_ms - w0).toFixed(1) }); w0 = null; }
+      else if (ty === 'pass_start') w0 = log[k].wall_ms;
+    }
+    return out;
+  }
+  // 評価する軸を今の回の軸にする（再開したときも，残した操作ログの回から続ける．やり直しの回は最初の軸から）
+  function setPassAxis() { const ps = passList(); if (ps) S.meta.options.axis = ps[Math.min(passAt(S.log).n, ps.length - 1)]; }
+  function nextPass(ps, n) {
+    addLog('exp_pass', { axis: ps[n], value: n + 1, detail: ps[n + 1] });
+    S.meta.options.axis = ps[n + 1];
+    S.undo = []; S.redo = [];   // 前の軸の回の書き込みを Ctrl+Z で戻さない
+    _.seekTo(0);
+    setState('pass');
+  }
+  function passStart() {
+    if (!X || X.state !== 'pass') return;
+    const ps = passList(), n = passAt(S.log).n;
+    addLog('pass_start', { axis: ps[n], value: n + 1 });
+    setState('running');
+  }
+  const progText = () => {
+    const t = X.trials[X.i], ps = passList(), pass = ps ? `　${axName(ps[Math.min(passAt(S.log).n, ps.length - 1)])}（${Math.min(passAt(S.log).n, ps.length - 1) + 1} / ${ps.length}）` : '';
+    return `${X.i + 1} / ${X.trials.length}${t.practice ? '　練習' : ''}${cond(t) ? '　' + cond(t) : ''}${pass}`;
+  };
   function setState(st, msg) {
     X.state = st;
     document.body.classList.toggle('expWait', st !== 'running');
@@ -493,6 +538,8 @@
     $('expAlign').hidden = st !== 'align';
     $('expInfo').hidden = false; $('expInfo').textContent = progText();
     $('expDoneBtn').hidden = st !== 'running';
+    const ps = passList(), pn = ps ? passAt(S.log).n : 0;
+    $('expDoneBtn').textContent = ps && pn + 1 < ps.length ? `次へ（${axName(ps[pn + 1])}）` : '完了';
     $('expTimer').hidden = st !== 'running'; tickTimer();
     const head = `<p class="expProg">${esc(progText())}</p>`;
     if (st === 'loading') cover(head + '<p>読み込んでいます…</p>');
@@ -509,10 +556,16 @@
     else if (st === 'ready') {
       // 録画の試行は、参加者が「開始」を押す前なら実験者が評価区間を合わせ直せる（やり直しの回は読み込んだ評価があるので出さない）
       const realign = X.trials[X.i].record && X.file && !S.meta.experiment.redo;
-      cover(head + '<p>準備ができたら「開始」を押してください。</p><button id="expStart" type="button" class="expMain">開始</button>'
+      const order = ps ? `<p>この試行では、${ps.map(axName).join('、')}の順に 1 軸ずつ評価します。最初は${axName(ps[0])}です。</p>` : '';
+      cover(head + order + '<p>準備ができたら「開始」を押してください。</p><button id="expStart" type="button" class="expMain">開始</button>'
         + (realign ? '<p class="expRealign"><button id="expRealign" type="button">評価区間を合わせ直す（実験者の方へ）</button></p>' : ''));
       $('expStart').addEventListener('click', start);   // フォーカスは置かない（Space で誤って始めないように）
       if (realign) $('expRealign').addEventListener('click', e => { e.currentTarget.blur(); realignRec(); });
+    } else if (st === 'pass') {
+      const cur = axName(ps[pn]), prev = axName(ps[pn - 1]);
+      cover(head + `<h2>次は${esc(cur)}を評価します</h2><p>${esc(prev)}の評価は終わりました。同じ動画を最初から見ながら、今度は${esc(cur)}を評価します。</p>`
+        + `<p>準備ができたら「${esc(cur)}の評価を始める」を押してください。</p><button id="expPassGo" type="button" class="expMain">${esc(cur)}の評価を始める</button>`);
+      $('expPassGo').addEventListener('click', passStart);   // 開始と同じく，フォーカスは置かない
     } else if (st === 'done' || st === 'finished') {
       // アンケートがある試行は、すべての「アンケートを開く」を押すまで「次へ」（残りが無ければ終わりの案内）を出さない。最後の試行の後には finalSurvey も出す
       // （やり直した試行の後に残りが無くても、最後の試行でなければ finalSurvey は出さない）
@@ -595,13 +648,17 @@
   }
   async function complete() {
     if (!X || X.state !== 'running') return;
-    if (!confirm('評価を終えて完了しますか？（完了すると、この動画の評価は変えられません）')) return;
+    const ps = passList(), pn = ps ? passAt(S.log).n : 0, next = ps && pn + 1 < ps.length;
+    if (!confirm(next ? `${axName(ps[pn])}の評価を終えて、${axName(ps[pn + 1])}の評価に進みますか？（進むと、${axName(ps[pn])}の評価は変えられません）`
+      : '評価を終えて完了しますか？（完了すると、この動画の評価は変えられません）')) return;
     if (!video.paused) video.pause();
     if (_.reviewing()) _.setReview(false);
     if (_.setVoice) _.setVoice(false);
-    endStroke('task_end'); setArmed(false); pen.down = false;
+    endStroke(next ? 'pass_end' : 'task_end'); setArmed(false); pen.down = false;
+    if (next) { nextPass(ps, pn); return; }
     S.meta.experiment.end_iso = new Date().toISOString();
     addLog('task_end', { value: X.i + 1 });
+    if (ps) S.meta.experiment.passes = passTimes(ps);
     const row = { ...summarize(), partial: 0, survey_opened: 0 };
     S.meta.experiment.task = row;
     saveProgress(X.i, row);

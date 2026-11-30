@@ -28,6 +28,8 @@
     { key: 'voice', label: '「音声入力」ボタンを出す', type: 'check', def: false, exp: true, adv: true },
   ];
   const DEF = Object.fromEntries(SETTINGS.map(s => [s.key, s.def]));
+  // options.passes（1 試行の中で軸を 1 つずつ評価する回）が使える方式．実験モード（core/experiment.js）が回を進める
+  const PASS_MODES = ['carma', 'ranktrace'];
   // 画面の中で出す同梱のアンケート（core/survey.js の BUILTIN と同じ名前）
   const SURVEY_BUILTINS = ['nasa-tlx', 'raw-tlx', 'sus'];
   const VIDEO_KEYS = ['start', 'end', 'bin', 'label', 'edges', 'duration', 'ref', 'refVideo', 'novoice', 'labelZero'];   // labelZero：列の表記が 0 になる時刻（秒。ゲームのタイマーに合わせる）。ref：基準音声の時刻（秒。無ければ最初の声）。refVideo：基準音声の動画（フォルダからの相対パス。ref はこの動画の秒）。novoice：発声なしの区間 [[始め, 終わり（秒）], …]（PANAS。事前に印が付き、参加者は変えられない）
@@ -153,6 +155,14 @@
         if (!t.record && !t.practice && t.video != null) { if (seen.has(key)) errors.push(`${where}：方式と動画の組（${t.mode}・${t.video}）が重複しています`); seen.add(key); }
         chkSet(t.settings, where); chkRange(t.range, where); chkSurvey(t.survey, where);
         if (t.condition != null && typeof t.condition !== 'string') errors.push(`${where}：condition（条件名）は文字列です`);
+        // 1 軸ずつの回（options.passes）：軸を 1 つずつ評価する方式（CARMA・RankTrace）だけで，v・a を重ねずに並べる
+        const pss = isObj(t.options) ? t.options.passes : undefined;
+        if (pss !== undefined) {
+          if (!PASS_MODES.includes(t.mode)) errors.push(`${where}：options の passes は ${PASS_MODES.join('・')} だけで使えます`);
+          else if (!Array.isArray(pss) || !pss.length || pss.some(a => a !== 'v' && a !== 'a') || new Set(pss).size !== pss.length)
+            errors.push(`${where}：options の passes は "v"（快度）と "a"（覚醒度）を重ねずに並べた配列です（例：["v", "a"]）`);
+          else if (isObj(t.options) && t.options.axis != null) warnings.push(`${where}：options に passes があるので axis は使いません（軸は passes の順になります）`);
+        }
         if (useVideos && !t.range && !t.record && t.video && !videos[t.video]) noRange.add(t.video);
         if (!t.record) anyVideo = true;
       });

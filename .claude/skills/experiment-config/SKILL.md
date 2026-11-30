@@ -135,8 +135,8 @@ id は `modes/` のファイル名である．一覧が古い可能性がある�
 | `darma` | DARMA（ジョイスティック・四角平面） | 連続 | ― |
 | `throttle` | FullThrottle（両手・1 軸ずつ） | 連続 | ― |
 | `halolight` | HaloLight（色の円） | 連続 | `gradient`（true） |
-| `carma` | CARMA（1 次元スライダー） | 連続・1 軸 | `axis`（`"v"` か `"a"`） |
-| `ranktrace` | RankTrace（上下限なし） | 連続・1 軸 | `axis`（`"v"` か `"a"`） |
+| `carma` | CARMA（1 次元スライダー） | 連続・1 軸 | `passes`（`["v", "a"]` で 1 試行の中で 2 軸を順に），`axis`（`"v"` か `"a"`．1 軸だけ評価するとき） |
+| `ranktrace` | RankTrace（上下限なし） | 連続・1 軸 | `passes`，`axis`（CARMA と同じ） |
 | `excel` | Excel | 区間ごと | `cuts`（`"fixed"`＝事前設定の区切り（既定），`"sec1"`＝1秒固定，`"self"`＝参加者が区切る） |
 | `affectgrid` | Affect Grid（9×9） | 区間ごと | `autoNext`（false） |
 | `sam` | SAM（9 段階の絵） | 区間ごと | `autoNext`（false） |
@@ -148,7 +148,7 @@ id は `modes/` のファイル名である．一覧が古い可能性がある�
 - 参加者が区間を自分で区切る Excel（`cuts: "self"`）は，ユーザが「グラフは使わない」と言わない限り，区間内で変化を使う形にする．`custom` で `rep: "excel"`，`cuts: "self"`，`curve: "on"` と書く．グラフで入れるボタン（「なぞって評価する」）は `curve: "on"` のときだけ出るからである．専用の `excel` には `curve` が無いので，自分で区切る Excel を頼まれたら `custom` に置き換える（専用と同じ整数にするなら `values: "int"`）．「小数」は `values: "real"`（セルに小数を打てる）のことで，`curve` とは別の設定である．
 - PANAS（`panas`）は 1 区間に 16 項目へ答えるので，再生しながらは答えられない．1 秒ごとの区間で使うなら，試行の `options` に `"autoNext": true` を書き（全項目に答えたら次の区間へ進む．既定は false），`listen` は実験モードの既定（true）のままにする．所要時間の目安は，30 秒の動画を 1 秒ごとで 1 本 8〜12 分．`to9` の既定は false（合計 8〜48 を評価グラフと帯に出す）．声のない区間は 0 キーで「発声なし」の印を付けて飛ばす（評価の対象外．`_panas.csv` の `no_voice`）ので，参加者への説明に入れる．発声者の自己評価の後に他者が評価するときなど，評価の対象にする区間を評価者によらず同じにしたいときは，`setup.json` の `videos` の `novoice`（発声なしの範囲．区間ごとに値を入れる方式 excel・affectgrid・sam・panas・custom に効く．事前に値 0 になり，参加者は変えられない）を使う．発声者の PANAS の `_panas.csv` からは `node tools/novoice-from-panas.js <csv> <動画名>` で作れる（README の「発声なしを事前に設定する」）．`novoice` は `setup.json` に書くので，この skill は書かず，ユーザに貼ってもらう．連続の方式・変化の方式・録画の試行には効かない（`exp-check` が警告する）．依頼に書かれていなければ，区間の長さと動画の長さを聞いて，所要時間を伝える．`exp-check` は `options` の綴りを検査しないので，書いた後に綴りを読み返す．
 - 聴いてから入力（`listen`）は，テンキー，AffectRank，変化ボタンには効かない（区間の終わりで止まらない）．`autoNext` があるのは Affect Grid，SAM，PANAS，カスタムの区間ごとだけで，ほかの方式に書いても何も起きない．対応の表は README の「聴いてから入力」の節にある．
-- CARMA と RankTrace は 1 軸ずつ評価する．快度と覚醒度の両方を取るなら，`options.axis` を `"v"` と `"a"` にした 2 つの試行にする．このとき同じ動画を 2 回使うと方式と動画の組が重複するので，`custom` の 1 軸（`dims`）を使うか，動画を分ける．どうするかはユーザに確かめる．
+- CARMA と RankTrace は 1 軸ずつ評価する．快度と覚醒度の両方を取るなら，1 つの試行の `options` に `"passes": ["v", "a"]` と書く（実験モードが同じ試行の中で快度→覚醒度の回を順に進める．README の `options.passes`）．2 つの試行に分けない（条件が 2 つに数えられ，順序の検査とアンケートの回数がずれる）．`axis` は書かない．軸の順（覚醒度を先にするか）は，依頼に無ければ快度→覚醒度にして報告で伝える．
 
 ## アンケートの事前入力 URL
 
