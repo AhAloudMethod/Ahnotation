@@ -130,6 +130,14 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     const s = await p.evaluate(() => ({ stroke: !!AH._.stroke, redo: AH.S.redo.length, strokes: AH.S.data.strokes.length }));
     await p.keyboard.press('KeyB'); await p.keyboard.press('Space');
     check('記録中の Ctrl+Y はやり直さず、記録が続く（エラーにならない）', errs.length === n0 && s.stroke && s.redo === 1 && s.strokes === 0, JSON.stringify(s));
+    // 記録中の Ctrl+Z も効かない（前の記録があっても取り消さない）
+    await p.keyboard.press('Space'); await p.keyboard.press('KeyB'); await p.waitForTimeout(300); await p.keyboard.press('KeyB');   // 1 回記録して履歴を作る
+    await p.keyboard.press('KeyB'); await p.waitForTimeout(300);
+    const u0 = await p.evaluate(() => ({ undo: AH.S.undo.length, strokes: AH.S.data.strokes.length }));
+    await p.keyboard.press('Control+KeyZ'); await p.waitForTimeout(100);
+    const u1 = await p.evaluate(() => ({ undo: AH.S.undo.length, strokes: AH.S.data.strokes.length, stroke: !!AH._.stroke }));
+    await p.keyboard.press('KeyB'); await p.keyboard.press('Space');
+    check('記録中の Ctrl+Z は何もしない（記録が続く）', u1.stroke && u1.undo === u0.undo && u1.strokes === u0.strokes && u0.undo >= 1, JSON.stringify({ u0, u1 }));
     await p.close();
   }
 

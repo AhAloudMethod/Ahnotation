@@ -65,8 +65,8 @@ const AH = { _: {} };
     if (_range !== undefined && JSON.stringify(_range) !== JSON.stringify(S.meta.range)) { S.meta.range = _range; _.saveRange(); _.syncRangeUI(); }   // 前の版で保存した履歴には区間が無い
   }
   function undo() {
-    if (!S.undo.length) return;
-    _.endStroke('undo');
+    // 記録中は効かない（記録オフにしてから取り消す。押した後に勝手に書き込みが続かないように）
+    if (!S.undo.length || _.stroke) return;
     S.redo.push(entry());
     restore(S.undo.pop());
     addLog('undo'); _.refresh();
