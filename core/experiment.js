@@ -203,7 +203,7 @@
     const box = $('expZips'); if (!box) return;
     let zs = [];
     try { zs = (await zipAll()).filter(z => z.exp === X.cfg.name && z.pid === pid).sort((a, b) => a.trial - b.trial || a.time - b.time); } catch (_e) { box.textContent = 'ブラウザの保存領域を読めません'; return; }
-    if (!X || $('expPid').value !== pid) return;
+    if (!X || !$('expPid') || $('expPid').value !== pid) return;   // 読み終える前に試行を始めて，参加者の画面が無くなったとき
     if (!zs.length) { box.innerHTML = '<p class="muted">まだありません</p>'; return; }
     box.innerHTML = `<ul>${zs.map((z, k) => `<li><button type="button" data-k="${k}">書き出す</button> ${esc(z.name)}</li>`).join('')}</ul>
       <div class="expBtns"><button id="expZipAll" type="button">すべて書き出す</button><button id="expZipDel" type="button">この参加者の記録をブラウザから消す</button></div>`;
@@ -771,13 +771,30 @@
         ...(prev && Array.isArray(prev.novoice) ? { novoice: prev.novoice } : {}), ...(prev && typeof prev.labelZero === 'number' ? { labelZero: prev.labelZero } : {}) } : prev;
       rows.push({ path: v.path, dur, entry, kept: !r && !!prev, refOnly: !r && !prev && refPaths.has(v.path) });
     }
-    const cur = { ...currentSettings(), ...Object.fromEntries(E.SETTINGS.filter(d => d.key in oldSet).map(d => [d.key, oldSet[d.key]])) };
+    const screen = currentSettings(), cur = { ...screen, ...Object.fromEntries(E.SETTINGS.filter(d => d.key in oldSet).map(d => [d.key, oldSet[d.key]])) };
+    const choicesOf = d => (d.key === 'axes' ? Object.entries(_.AXES).map(([k, s]) => [k, s.label]) : d.choices);
     const ctl = d => {
-      const id = 'es_' + d.key, v = cur[d.key];
-      if (d.type === 'check') return `<label class="chk"><input id="${id}" type="checkbox"${v ? ' checked' : ''}> ${esc(d.label)}</label>`;
-      if (d.type === 'number') return `<label>${esc(d.label)} <input id="${id}" type="number" min="${d.min}" max="${d.max}" value="${v}"></label>`;
-      const ch = d.key === 'axes' ? Object.entries(_.AXES).map(([k, s]) => [k, s.label]) : d.choices;
-      return `<label>${esc(d.label)} <select id="${id}">${ch.map(([k, l]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+      const id = 'es_' + d.key, v = cur[d.key], diff = `<span class="esDiff" id="esd_${d.key}" hidden></span>`;
+      if (d.type === 'check') return `<label class="chk"><input id="${id}" type="checkbox"${v ? ' checked' : ''}> ${esc(d.label)}${diff}</label>`;
+      if (d.type === 'number') return `<label>${esc(d.label)} <input id="${id}" type="number" min="${d.min}" max="${d.max}" value="${v}">${diff}</label>`;
+      return `<label>${esc(d.label)} <select id="${id}">${choicesOf(d).map(([k, l]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>${diff}</label>`;
+    };
+    // 今の画面（通常の画面の「設定」）と違う欄に印を付ける．フォルダの setup.json の値を初めの値にするので，
+    // 画面で切り替えた設定が書き出しに入らないことに気付けるようにする．「画面の設定に合わせる」で，違う欄を画面の値にする
+    const showVal = (d, v) => (d.type === 'check' ? (v ? 'オン' : 'オフ') : d.type === 'number' ? String(v) : ((choicesOf(d).find(([k]) => String(k) === String(v)) || [, String(v)])[1]));
+    const diffKeys = () => E.SETTINGS.filter(d => String(cur[d.key]) !== String(screen[d.key]));
+    const markDiffs = () => {
+      readForm();
+      const ds = diffKeys();
+      for (const d of E.SETTINGS) {
+        const el = $('esd_' + d.key); if (!el) continue;
+        const on = ds.includes(d);
+        el.hidden = !on; el.textContent = on ? `（今の画面：${showVal(d, screen[d.key])}）` : '';
+      }
+      const box = $('esDiffNote');
+      box.hidden = !ds.length;
+      $('esDiffText').textContent = ds.length ? `今の画面の設定と違う項目が ${ds.length} つあります（${ds.map(d => d.label).join('、')}）。書き出すのは欄の値です。` : '';
+      $('esTabAdv').textContent = advLabel();
     };
     const span = e => (e.edges ? `${e.edges[0]}〜${e.edges[e.edges.length - 1]} 秒（自分で区切った ${e.edges.length - 1} 区間）` : `${e.start}〜${e.end} 秒，${e.bin} 秒ごと`);
     const cell = r => (r.entry ? esc(span(r.entry)) + (r.from ? `（発声者 ${esc(r.from)} から）` : r.kept ? '（setup.json のまま）' : '') : r.refOnly ? '基準音声の動画（評価区間は要りません）' : '<b class="expMiss">未設定</b>');
@@ -800,6 +817,7 @@
       <p class="muted">参加者が実験中に使う画面の設定と、動画ごとの評価区間を決めます。保存したファイル（setup.json）と、Skills で作成した experiment.json を同じ実験用フォルダに入れてください。</p>
       ${old ? '<p class="muted">フォルダにある実験用設定の値を初めの値にしています（そこに無い項目は今の画面の値）。</p>' : ''}
       ${oldErr ? `<p class="expMiss">フォルダの setup.json を読めないので、今の画面の値を初めの値にしています（${esc(oldErr)}）。</p>` : ''}
+      <p id="esDiffNote" class="esDiffNote" hidden><span id="esDiffText"></span> <button id="esUseScreen" type="button">画面の設定に合わせる</button></p>
       <div class="setTabs expTabs" role="tablist"><button id="esTabBasic" type="button" role="tab">基本</button><button id="esTabAdv" type="button" role="tab">${advLabel()}</button></div>
       <div id="esBasic" class="expTab"><div class="refTitle">設定</div>
       <div class="expForm">${E.SETTINGS.filter(d => !d.exp && !d.adv).map(ctl).join('')}</div>
@@ -817,8 +835,15 @@
       $('esClose').addEventListener('click', () => cover(''));
       $('esTabBasic').addEventListener('click', () => showTab(false));
       $('esTabAdv').addEventListener('click', () => showTab(true));
-      $('esAdv').addEventListener('change', () => { readForm(); $('esTabAdv').textContent = advLabel(); });
+      $('esAdv').addEventListener('change', markDiffs);
+      $('esBasic').addEventListener('change', markDiffs);
+      $('esUseScreen').addEventListener('click', e => {
+        e.currentTarget.blur(); readForm();
+        for (const d of diffKeys()) { const el = $('es_' + d.key); if (d.type === 'check') el.checked = !!screen[d.key]; else el.value = String(screen[d.key]); }
+        markDiffs();
+      });
       showTab(advTab);
+      markDiffs();
       $('esSpk').addEventListener('click', () => $('esSpkFile').click());
       $('esSpkFile').addEventListener('change', e => { const list = [...e.target.files]; e.target.value = ''; if (list.length) takeSpeaker(list); });
       dropTarget($('esSpk'), list => takeSpeaker(list.map(it => it.file || it)));

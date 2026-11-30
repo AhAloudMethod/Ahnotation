@@ -256,6 +256,8 @@ html:has(body.exp),body.exp{overscroll-behavior-x:none}
 .expVids{border-collapse:collapse;font-size:13px;width:100%}
 .expVids th,.expVids td{border-bottom:1px solid var(--line);padding:3px 8px;text-align:left}
 .expMiss{color:var(--pen)}
+.esDiff{color:var(--pen);font-size:.9em;margin-left:.3em}   /* 書き出しの画面：今の画面の設定と違う欄の印と，その案内 */
+.esDiffNote{color:var(--pen)}
 .expSaved{width:100%;font-size:13px}
 .expZips ul{margin:4px 0;padding-left:0;list-style:none}
 .expZips li{margin:2px 0}
