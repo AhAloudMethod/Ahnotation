@@ -141,6 +141,24 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.close();
   }
 
+  // 記録オンの方式（DARMA・CARMA）：一時停止で書き込みが区切られ、Ctrl+Z は再生から一時停止までの 1 回分ずつ戻る
+  for (const mode of ['darma', 'carma']) {
+    const p = await open(mode);
+    const st = () => p.evaluate(() => ({ stroke: !!AH._.stroke, strokes: AH.S.data.strokes.map(s => s.end_reason), undo: AH.S.undo.length, armed: AH.S.armed, t: AH.video.currentTime }));
+    await p.keyboard.press('KeyB');
+    await p.keyboard.press('Space'); await p.waitForTimeout(300); await p.keyboard.press('Space'); await p.waitForTimeout(100);
+    const a = await st();
+    await p.keyboard.press('Space'); await p.waitForTimeout(300); await p.keyboard.press('Space'); await p.waitForTimeout(100);
+    const b = await st();
+    await p.keyboard.press('Control+KeyZ'); await p.waitForTimeout(100);
+    const c = await st();
+    await p.keyboard.press('Control+KeyZ'); await p.waitForTimeout(100);
+    const d = await st();
+    check(`${mode}：一時停止で書き込みが区切られ、記録オンのまま次の再生で続く`, a.armed && !a.stroke && a.strokes.join() === 'pause' && b.strokes.join() === 'pause,pause', JSON.stringify({ a, b }));
+    check(`${mode}：一時停止中の Ctrl+Z は 1 回分ずつ戻る`, c.strokes.length === 1 && d.strokes.length === 0 && c.armed, JSON.stringify({ c, d }));
+    await p.close();
+  }
+
   console.log('ERRORS:', errs.length ? errs.join(' | ') : 'none');
   await browser.close();
 })();

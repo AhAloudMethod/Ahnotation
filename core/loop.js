@@ -22,6 +22,8 @@
       const running = !video.paused && !video.seeking;
       if (want && !_.stroke && running) startStroke(listen ? (_.listenTakeStart() ?? video.currentTime) : undefined);
       else if (_.stroke && !want) endStroke(wm === 'hold' ? 'release' : 'disarm');
+      // 記録オンの方式：一時停止で書き込みを区切る（Ctrl+Z は再生から一時停止までの 1 回分ずつ戻る）。再開すると記録オンのまま次の書き込みが始まる
+      else if (_.stroke && wm === 'armed' && !listen && video.paused && !video.seeking) endStroke('pause');
       else if (_.stroke && running) strokeSample();
       if (!video.paused || pen.down || _.stroke || _.M.animate) refresh();
     }
