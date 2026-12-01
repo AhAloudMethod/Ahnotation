@@ -1,7 +1,7 @@
 // ---- Affect Grid（9×9） ----
 (() => {
   const { S } = AH;
-  const { h, toggle, planeCanvas, secStrip, setBoth, autoNext, lockNote, gridFx, GRID_PAD: PAD } = AH.ui;
+  const { h, toggle, planeCanvas, secStrip, setBoth, autoNext, lockNote, gridFx, GRID_PAD: PAD, drawAffectGrid, agReadout } = AH.ui;
   let c, g, strip, lock, readout, fx;
   AH.register({
     vaOnly: true,   // 絵・感情語が VA 前提なので、評価の軸の組にかかわらず VA（core/axes.js）
@@ -28,28 +28,9 @@
     update() {
       if (lock) lock();
       if (!g) return;
-      const w = c.clientWidth, s9 = (w - PAD * 2) / 9, s = AH.curSec();
-      g.clearRect(0, 0, w, w);
-      const pr = AH.ui.opts().prev, cv = S.data.cells.v[s], ca = S.data.cells.a[s];
-      const pv = pr ? S.data.cells.v[s - 1] : null, pa = pr ? S.data.cells.a[s - 1] : null;
-      for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
-        const x = PAD + i * s9, y = PAD + j * s9;
-        if (pv === i + 1 && pa === 9 - j) { g.fillStyle = AH.css('--grid'); g.fillRect(x, y, s9, s9); }
-        if (cv === i + 1 && ca === 9 - j) { g.fillStyle = AH.css('--val'); g.fillRect(x, y, s9, s9); }
-        g.strokeStyle = AH.css('--line'); g.lineWidth = (i === 4 || j === 4) ? 1.6 : 1; g.strokeRect(x, y, s9, s9);
-      }
-      fx.draw(g, cv, ca);
-      const L = PAD, R = w - PAD, T = PAD, B = w - PAD, M = w / 2;
-      g.fillStyle = AH.css('--muted'); g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
-      g.fillText('覚醒', M, T - 8); g.fillText('眠気', M, B + 32);
-      g.fillText('ストレス', L + 10, T - 8); g.fillText('興奮', R - 10, T - 8); g.fillText('憂鬱', L + 10, B + 32); g.fillText('安堵', R - 10, B + 32);
-      g.save(); g.translate(L - 30, M); g.rotate(-Math.PI / 2); g.fillText('不快', 0, 0); g.restore();
-      g.save(); g.translate(R + 12, M); g.rotate(Math.PI / 2); g.fillText('快', 0, 0); g.restore();
-      g.textAlign = 'left';
-      // 今の区間の値
-      if (readout) readout.innerHTML = cv != null && ca != null
-        ? `${AH.secLabel(s)} の区間　<span class="v">快度 <b>${cv}</b></span><span class="a">覚醒度 <b>${ca}</b></span>`
-        : `${s >= 0 && s < AH.nSec() ? AH.secLabel(s) + ' の区間　' : ''}<span class="agEmpty">未入力</span>`;
+      const s = AH.curSec(), pr = AH.ui.opts().prev, cv = S.data.cells.v[s], ca = S.data.cells.a[s];
+      drawAffectGrid(g, c.clientWidth, PAD, cv, ca, pr ? S.data.cells.v[s - 1] : null, pr ? S.data.cells.a[s - 1] : null, fx);
+      if (readout) readout.innerHTML = agReadout(s, cv, ca);   // 今の区間の値
       strip();
     },
   });

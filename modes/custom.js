@@ -334,8 +334,8 @@
       return `<p>${t}${how}${val}${other() ? AH.ax(other()).name + 'は5に固定します。' : ''}</p>`;
     },
     writeMode,
-    graphAxes: () => act(),
-    device: () => normalize(o()).input === 'gamepad',   // 機器で入力する（実験モードはグラフの編集を既定で切る）   // グラフで編集できる軸（1軸だけの設計は、その軸の段だけ）
+    graphAxes: () => act(),   // グラフで編集できる軸（1軸だけの設計は、その軸の段だけ）
+    device: () => normalize(o()).input === 'gamepad',   // 機器で入力する（実験モードはグラフの編集を既定で切る）
     writeAxes() { const a = act(); return o().rep === 'sliders' && writeMode() === 'hold' ? a.filter(x => x === dragAxis) : a; },
     sample: () => qv(joyMode() ? stk().val() : writeMode() === 'hold' ? pen : { ...ctrl, ...(slDev() && act().some(ax => sl.owned(slIdx(ax))) ? { pad: 'slider' } : {}) }),
     peek: () => qv(joyMode() ? stk().val() : { ...ctrl }),

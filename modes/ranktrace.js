@@ -1,6 +1,6 @@
 // ---- RankTrace（1次元・上下限なし・ホイール／ジョイスティック・過去の軌跡全体を表示） ----
 (() => {
-  const { S, video } = AH;
+  const { video } = AH;
   const { opts, follower, h, heldRate, passSelector, wheelStep } = AH.ui;
   const follow = follower();
   let c, g; let ctrl = 0;
@@ -34,17 +34,9 @@
     onKeyUp(e) { k.key(e, false); }, onBlur() { k.clear(); },
     update(t) {
       if (!g) return;
-      const w = c.clientWidth, H = c.clientHeight, D = S.meta.duration || 1, P = 12;
-      const ps = S.data.points[ax()].filter(p => p.t <= t + 1e-9);
-      const vs = [...ps.map(p => p.val), ctrl]; const lo = Math.min(...vs) - 1, hi = Math.max(...vs) + 1;
-      const X = tt => P + tt / D * (w - 2 * P), Y = v => H - P - (v - lo) / (hi - lo) * (H - 2 * P);
+      const w = c.clientWidth, H = c.clientHeight;
       g.clearRect(0, 0, w, H);
-      g.strokeStyle = AH.css('--line'); g.strokeRect(P, P, w - 2 * P, H - 2 * P);
-      g.strokeStyle = AH.css(ax() === 'v' ? '--axv' : '--axa'); g.lineWidth = 2; g.beginPath();
-      ps.forEach((p, i) => { const nx = i + 1 < ps.length ? ps[i + 1].t : t; if (!i) g.moveTo(X(p.t), Y(p.val)); else g.lineTo(X(p.t), Y(p.val)); g.lineTo(X(nx), Y(p.val)); });
-      g.stroke();
-      g.fillStyle = AH.isWriting() ? AH.css('--pen') : AH.css('--ink'); g.beginPath(); g.arc(X(t), Y(ctrl), 5, 0, 7); g.fill();
-      g.fillStyle = AH.css('--muted'); g.font = '11px system-ui, sans-serif'; g.fillText(AH.ax(ax()).name + '（相対）', P + 4, P + 14);
+      AH.ui.drawRankTrace(g, 0, 0, w, H, ax(), t, ctrl);
     },
   });
 })();

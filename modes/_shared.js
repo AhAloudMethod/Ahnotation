@@ -237,6 +237,110 @@
     out.push({ ...cur, age: 0 }); return out;
   }
 
+  // ---------- 元の方式の見た目（専用の方式と、カスタムの「見た目」（options.look）で同じものを描く） ----------
+  // FEELTRACE：円の枠・とても〜の軸の語・感情語。va が偽（軸の組が VA でない）なら、語を出さずに今の軸の両端を書く
+  const FT_PAD = 30;
+  // 感情語の目印（角度: 0=快, 90=高覚醒）。原典の英語の語と配置は論文系/FEELTRACE の図で要確認
+  const FT_WORDS = [[20, '喜び'], [55, '興奮'], [100, '驚き'], [125, '恐れ'], [145, '怒り'], [165, '苛立ち'],
+                    [200, '悲しみ'], [225, '憂鬱'], [250, '退屈'], [295, '穏やか'], [320, 'くつろぎ'], [340, '満足']];
+  function drawFeeltraceFrame(g, w, va = true) {
+    const q = drawCircleFrame(g, w, FT_PAD, { cross: true, gap: 12, ...(va ? { labels: ['とても活発', 'とても不活発', 'とてもネガティブ', 'とてもポジティブ'] } : {}) });
+    if (!va) return q;
+    g.textAlign = 'center';
+    for (const [deg, wd] of FT_WORDS) { const r = deg * Math.PI / 180; g.fillText(wd, q.cx + Math.cos(r) * q.R * 0.72, q.cy - Math.sin(r) * q.R * 0.72 + 4); }
+    g.textAlign = 'left';
+    return q;
+  }
+  // FEELTRACE の縮む円の軌跡：trail() の点列（最後が今の位置）を、古いほど小さく薄い円で描く。
+  // ink を渡すと位置の色を使わず、その色で描く（濃さは古さだけで決める）
+  function drawShrinkTrail(g, tr, X, Y, ink) {
+    for (const p of tr) {
+      if (ink) { g.fillStyle = ink; g.globalAlpha = p.age ? 0.5 * (1 - p.age) : 1; }
+      else { const col = AH.gradColor(p.v, p.a), al = strength(AH.intensity(p.v, p.a)); g.fillStyle = AH.rgba(col, p.age ? 0.5 * al * (1 - p.age) : al); }
+      g.beginPath(); g.arc(X(p.v), Y(p.a), p.age ? 9 * (1 - p.age) + 2 : 10, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  // 書き込み中の印（FEELTRACE）：今の位置を囲む円
+  function drawWritingRing(g, x, y) { g.strokeStyle = AH.css('--pen'); g.lineWidth = 2; g.beginPath(); g.arc(x, y, 12, 0, 7); g.stroke(); }
+  // RCEA：円の枠（十字なし）と象限の色（quads が偽なら塗らない）、白いつまみ
+  const RCEA_PAD = 22;
+  function drawRceaFrame(g, w, quads = true) {
+    return drawCircleFrame(g, w, RCEA_PAD, quads ? { under: ({ R, cx, cy }) => {   // 象限の色
+      const qs = [['hh', -Math.PI / 2, 0], ['hl', Math.PI, 1.5 * Math.PI], ['ll', Math.PI / 2, Math.PI], ['lh', 0, Math.PI / 2]];
+      for (const [k, a0, a1] of qs) {
+        const col = AH.quadColor(k[1] === 'h' ? 9 : 1, k[0] === 'h' ? 9 : 1);
+        g.fillStyle = AH.rgba(col, 0.35); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a1); g.closePath(); g.fill();
+      }
+    } } : {});   // 軸のラベル：上＝覚醒の高い側、下＝低い側、左＝快度の低い側、右＝高い側
+  }
+  function drawRceaThumb(g, x, y) {
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill();
+    g.strokeStyle = AH.isWriting() ? AH.css('--pen') : 'rgba(0,0,0,.55)'; g.lineWidth = 2; g.stroke();
+  }
+  // EMuJoy・DARMA の四角平面の余白
+  const EMUJOY_PAD = 22, DARMA_PAD = 22;
+  // EMuJoy の今の位置の点
+  function drawEmujoyDot(g, x, y, col) { g.fillStyle = col; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+  // DARMA：記録値（●）と入力中の位置（○）
+  function drawDarmaMarks(g, q, st, ctrl) {
+    g.fillStyle = AH.css('--muted'); g.beginPath(); g.arc(q.X(st.v), q.Y(st.a), 5, 0, 7); g.fill();   // 記録値
+    g.strokeStyle = AH.isWriting() ? AH.css('--pen') : AH.css('--ink'); g.lineWidth = 2;               // 入力中の位置
+    g.beginPath(); g.arc(q.X(ctrl.v), q.Y(ctrl.a), 9, 0, 7); g.stroke();
+  }
+  const darmaStatus = j => (j ? `ジョイスティック：${j.id}（● 記録値　○ スティック）` : 'ゲームパッド未接続：何かボタンを押すと認識されます');
+  // CARMA の縦のスライダー：溝は上端 30 から下端（高さ − 30）まで、左に 1〜9 の目盛りと数字、右に今の値
+  const carmaRange = H => [30, H - 30];
+  function drawCarmaBar(g, H, x, ax, val) {
+    const [y0, y1] = carmaRange(H), Y = v => y1 - (v - 1) / 8 * (y1 - y0);
+    const col = AH.css(ax === 'v' ? '--axv' : '--axa');
+    g.font = '11px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = AH.css('--muted');
+    const L = AH.ax(ax); g.fillText(L.hi, x, 18); g.fillText(L.lo, x, H - 8);
+    gridBar(g, x, Y);
+    g.strokeStyle = AH.css('--line'); g.lineWidth = 6; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
+    g.lineWidth = 1; g.textAlign = 'right';
+    for (let i = 1; i <= 9; i++) { g.beginPath(); g.moveTo(x - 14, Y(i)); g.lineTo(x - 6, Y(i)); g.stroke(); g.fillText(i, x - 18, Y(i) + 4); }
+    g.fillStyle = AH.isWriting() ? AH.css('--pen') : col; g.fillRect(x - 20, Y(val) - 6, 40, 12);
+    g.fillStyle = AH.css('--ink'); g.textAlign = 'left'; g.font = '600 14px system-ui, sans-serif'; g.fillText(val.toFixed(2), x + 26, Y(val) + 5);
+  }
+  // RankTrace：(x0, y0) から幅 w・高さ H の枠に、軸 ax の時刻 t までの軌跡と今の値 val の点（上下は値の範囲に合わせて伸び縮みする）
+  function drawRankTrace(g, x0, y0, w, H, ax, t, val) {
+    const D = S.meta.duration || 1, P = 12;
+    const ps = S.data.points[ax].filter(p => p.t <= t + 1e-9);
+    const vs = [...ps.map(p => p.val), val]; const lo = Math.min(...vs) - 1, hi = Math.max(...vs) + 1;
+    const X = tt => x0 + P + tt / D * (w - 2 * P), Y = v => y0 + H - P - (v - lo) / (hi - lo) * (H - 2 * P);
+    g.strokeStyle = AH.css('--line'); g.strokeRect(x0 + P, y0 + P, w - 2 * P, H - 2 * P);
+    g.strokeStyle = AH.css(ax === 'v' ? '--axv' : '--axa'); g.lineWidth = 2; g.beginPath();
+    ps.forEach((p, i) => { const nx = i + 1 < ps.length ? ps[i + 1].t : t; if (!i) g.moveTo(X(p.t), Y(p.val)); else g.lineTo(X(p.t), Y(p.val)); g.lineTo(X(nx), Y(p.val)); });
+    g.stroke();
+    g.fillStyle = AH.isWriting() ? AH.css('--pen') : AH.css('--ink'); g.beginPath(); g.arc(X(t), Y(val), 5, 0, 7); g.fill();
+    g.fillStyle = AH.css('--muted'); g.font = '11px system-ui, sans-serif'; g.fillText(AH.ax(ax).name + '（相対）', x0 + P + 4, y0 + P + 14);
+  }
+  // Affect Grid：9×9 のマス（直前の区間のマス pv・pa を薄く、今の値 cv・ca を色で）、入力の手応え fx、ラベル。
+  // va が偽（軸の組が VA でない）なら、四隅の語を出さずに今の軸の両端を書く
+  function drawAffectGrid(g, w, PAD, cv, ca, pv, pa, fx, va = true) {
+    const s9 = (w - PAD * 2) / 9;
+    g.clearRect(0, 0, w, w);
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+      const x = PAD + i * s9, y = PAD + j * s9;
+      if (pv === i + 1 && pa === 9 - j) { g.fillStyle = AH.css('--grid'); g.fillRect(x, y, s9, s9); }
+      if (cv === i + 1 && ca === 9 - j) { g.fillStyle = AH.css('--val'); g.fillRect(x, y, s9, s9); }
+      g.strokeStyle = AH.css('--line'); g.lineWidth = (i === 4 || j === 4) ? 1.6 : 1; g.strokeRect(x, y, s9, s9);
+    }
+    fx.draw(g, cv, ca);
+    const L = PAD, R = w - PAD, T = PAD, B = w - PAD, M = w / 2, V = AH.ax('v'), A = AH.ax('a');
+    g.fillStyle = AH.css('--muted'); g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
+    g.fillText(va ? '覚醒' : A.hi, M, T - 8); g.fillText(va ? '眠気' : A.lo, M, B + 32);
+    if (va) { g.fillText('ストレス', L + 10, T - 8); g.fillText('興奮', R - 10, T - 8); g.fillText('憂鬱', L + 10, B + 32); g.fillText('安堵', R - 10, B + 32); }
+    g.save(); g.translate(L - 30, M); g.rotate(-Math.PI / 2); g.fillText(va ? '不快' : V.lo, 0, 0); g.restore();
+    g.save(); g.translate(R + 12, M); g.rotate(Math.PI / 2); g.fillText(va ? '快' : V.hi, 0, 0); g.restore();
+    g.textAlign = 'left';
+  }
+  // Affect Grid の今の区間の値の表示（s：区間の番号）
+  const agReadout = (s, cv, ca) => (cv != null && ca != null
+    ? `${AH.secLabel(s)} の区間　<span class="v">快度 <b>${cv}</b></span><span class="a">覚醒度 <b>${ca}</b></span>`
+    : `${s >= 0 && s < AH.nSec() ? AH.secLabel(s) + ' の区間　' : ''}<span class="agEmpty">未入力</span>`);
+
   // 発声なしの事前設定の区間（実験モード。core/table.js の novoiceLocked）では、パネルの上に目印を出して全体を薄くする（Affect Grid・SAM）。
   // 返す関数を update() で呼ぶ（今の区間が固定かで切り替える）
   function lockNote(box) {
@@ -683,6 +787,7 @@
 
   AH.ui = {
     opts, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindDrag, bindHold, planeCanvas, drawSquareFrame, circleGeom, drawCircleFrame, strength, posColor, ringOf, showRing, drawTrailLine, gridCircle, gridBar, GRID_PAD, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
+    FT_PAD, drawFeeltraceFrame, drawShrinkTrail, drawWritingRing, RCEA_PAD, drawRceaFrame, drawRceaThumb, EMUJOY_PAD, DARMA_PAD, drawEmujoyDot, drawDarmaMarks, darmaStatus, carmaRange, drawCarmaBar, drawRankTrace, drawAffectGrid, agReadout,
     secStrip, lockNote, placeNow, nineRow, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, stick, sliders, passSelector, flashHit, recentEvents, rankPad,
   };
 })();
