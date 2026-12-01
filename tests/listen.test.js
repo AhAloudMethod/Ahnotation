@@ -210,6 +210,20 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)';
     await p.close();
   }
 
+  // ---- カスタムの 1〜9 ボタン×連続（書き込みの無い組み合わせ）：専用のテンキーと同じく効かず、置いた変化点を 5 で上書きしない
+  {
+    const p = await open('custom');
+    await p.selectOption('select[aria-label=インタフェース]', 'buttons'); await p.waitForTimeout(150);
+    await p.evaluate(() => { AH._.setRange({ edges: null, start: 0, bin: 1, count: 10, target: 10 }); document.activeElement.blur(); AH.seekTo(0.5); }); await p.waitForTimeout(150);
+    await p.click('.axis.v button[data-v="8"]'); await p.waitForTimeout(100);
+    await p.keyboard.press('Space'); await p.waitForTimeout(1300);
+    await p.keyboard.press('Enter'); await p.waitForTimeout(1300);
+    await p.evaluate(() => AH.video.pause()); await p.waitForTimeout(100);
+    const r = await p.evaluate(() => ({ usable: AH._.listenUsable(), strokes: AH.S.data.strokes.length, v: AH.S.data.points.v.map(q => [q.t, q.val]) }));
+    check('カスタムのボタン×連続では聴いてから入力が効かず、置いた変化点を上書きしない', !r.usable && r.strokes === 0 && r.v.some(q => q[1] === 8), JSON.stringify(r));
+    await p.close();
+  }
+
   // 他のテストに設定を残さない
   { const p = await ctx.newPage(); await p.goto(URL); await p.evaluate(() => localStorage.removeItem('ahann_listen')); await p.close(); }
   console.log('ERRORS:', errs.length ? errs.join(' | ') : 'none');

@@ -12,9 +12,10 @@
   let on = false;
   try { on = localStorage.getItem('ahann_listen') === '1'; } catch (_) {}
 
-  // この方式で使えるか：時間系列（変化点）モデルで書き込みのある方式（連続の方式）か、表のモデル（区間方式）。変化の方式には効かない
+  // この方式で使えるか：時間系列（変化点）モデルで書き込みのある方式（連続の方式）か、表のモデル（区間方式）。変化の方式には効かない。
+  // 書き込みがあるかは writeMode() の戻り値で見る（カスタムのグリッド・SAM・ボタン×連続は関数を持つが null を返す。専用のテンキーと同じく効かない）
   const table = () => model() === 'table';
-  const usable = () => on && !_.reviewing() && !!_.M && ((model() === 'series' && !!_.M.writeMode) || table());   // 視聴の間は止めない
+  const usable = () => on && !_.reviewing() && !!_.M && ((model() === 'series' && !!_.M.writeMode && !!_.M.writeMode()) || table());   // 視聴の間は止めない
   let phase = 'listen';   // listen＝聴く（記録しない）／record＝聴いた区間を再生し直して記録している
   let recStart = null;    // 記録する区間の始め（最初の書き込みだけここから。takeStart で受け取る）
   const recording = () => usable() && phase === 'record';
