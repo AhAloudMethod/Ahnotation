@@ -343,14 +343,27 @@ const BADFORM = makeFolder('survey_bad', {
     if (kind === 'tlx') await rateIn(tp, vals);
     else for (const [k, r] of (await tp.locator('tbody tr').all()).entries()) await r.locator('td.v button').nth(SUSV[k] - 1).click();
     const closed = tp.waitForEvent('close', { timeout: 6000 }).then(() => Date.now(), () => null);
+    const t0 = Date.now();   // 押す前から測る（閉じるまでの時間は押してから 2 秒より短くならない）
     const [dl] = await Promise.all([tp.waitForEvent('download'), tp.locator(kind === 'tlx' ? '#div_part1 input.next' : '#send').click()]);
-    const t0 = Date.now(), msg = await tp.locator(kind === 'tlx' ? '#saved' : '#msg').textContent(), t1 = await closed;
+    const msg = await tp.locator(kind === 'tlx' ? '#saved' : '#msg').textContent(), t1 = await closed;
     const want = kind === 'tlx' ? '結果を保存しました（P08_t12_tlx.csv）。まもなくアノテーションツールの画面に戻ります。' : '結果を保存しました（P08_t12_sus.csv）．まもなくアノテーションツールの画面に戻ります．';
-    check(`${kind === 'tlx' ? 'NASA-TLX' : 'SUS'}：開いたタブなら「まもなく戻ります」と出し、保存の 2 秒後に閉じる`, dl.suggestedFilename() === `P08_t12_${kind}.csv` && msg === want && t1 != null && t1 - t0 >= 1500, `${msg} ${t1 && t1 - t0}`);
+    check(`${kind === 'tlx' ? 'NASA-TLX' : 'SUS'}：開いたタブなら「まもなく戻ります」と出し、保存の 2 秒後に閉じる`, dl.suggestedFilename() === `P08_t12_${kind}.csv` && msg === want && t1 != null && t1 - t0 >= 1950, `${msg} ${t1 && t1 - t0}`);
     await op.close();
   }
 
   check('SUS スコア：未回答は 3 とする（rev1 の算出法）', await p.evaluate(() => AH._.survey.susScore({ sus_01: 5 })[0][1] === 55));
+  // URL で開くページの採点（survey/ah-page.js）が core/survey.js の susScore と同じか
+  await p.addScriptTag({ path: path.join(__dirname, '..', 'survey', 'ah-page.js') });
+  const susSame = await p.evaluate(() => {
+    let seed = 3; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    for (let n = 0; n < 200; n++) {
+      const a = Array.from({ length: 10 }, () => (rnd() < 0.1 ? null : Math.floor(rnd() * 5) + 1)), data = {};
+      a.forEach((v, k) => { if (v != null) data[`sus_${String(k + 1).padStart(2, '0')}`] = v; });
+      if (AHPage.susScore(a) !== AH._.survey.susScore(data)[0][1]) return JSON.stringify(a);
+    }
+    return '';
+  });
+  check('SUS スコア：URL で開くページ（survey/ah-page.js）と画面の中（core/survey.js）の採点が同じ', susSame === '', susSame);
 
   check('ページのエラーが無い', !errs.length, errs.join(' / '));
   await browser.close();
