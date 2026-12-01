@@ -12,6 +12,8 @@ const A = require('../../core/alpha');
 
 const FPS = 60;
 const NOT_VALUE = new Set([...KEYS, 'frame', 't', 'bin', 'label', 't_start', 't_end']);
+// α を出さない方式と理由．modes/*.js の定義（model が events なら変化の時点を押す方式，unbounded なら上下限の無い方式）から決まる．panas は項目ごとに答える方式なので別に除く．
+// modes/ はブラウザで AH.register に登録するスクリプトで Node からはそのまま読めないので，ここに決め打ちし，定義との一致は tests/alpha.test.js で確かめる
 const EXCLUDED = { panas: '項目ごとの回答の方式', ranktrace: '上下限の無い方式', change: '変化の時点を押す方式', affectrank: '変化の時点を押す方式' };
 
 function parseArgs(argv) {
@@ -226,4 +228,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { parseArgs, run, loadZips, trialFrames };
+module.exports = { parseArgs, run, loadZips, trialFrames, EXCLUDED };

@@ -140,5 +140,29 @@ const outB = csvParse(fs.readFileSync(path.join(ROOT, 'データ', '一致度', 
 check('別の実験の試行は混ぜない', outB.length > 1 && !rec.some(x => x.video === 'v2.mp4'));
 check('zip が無ければ止める', (() => { try { run(path.join(ROOT, '無い'), parseArgs(['x']).opts); return false; } catch (e) { return /zip がありません/.test(e.message); } })());
 
+// ---------- 方式の決め打ちが modes/*.js の定義と合うか ----------
+{
+  const { EXCLUDED } = require('../tools/alpha/alpha');
+  const M = require('./_core-vm').loadModes();
+  const want = {};
+  for (const [id, d] of Object.entries(M)) {
+    if (id === 'custom') continue;   // custom は options で決まるので，表の列から判断する（trialFrames）
+    if (d.model === 'events') want[id] = '変化の時点を押す方式';
+    else if (d.unbounded === true) want[id] = '上下限の無い方式';
+  }
+  want.panas = '項目ごとの回答の方式';
+  const sorted = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
+  check('除く方式（EXCLUDED）が定義の model（events）・unbounded と合う', sorted(EXCLUDED) === sorted(want), `${sorted(EXCLUDED)} / ${sorted(want)}`);
+
+  // krippendorff-alpha の SKILL.md の「方式の性質」の一覧
+  const md = fs.readFileSync(path.join(__dirname, '..', '.claude', 'skills', 'krippendorff-alpha', 'SKILL.md'), 'utf8');
+  const line = md.split(/\r?\n/).find(l => l.startsWith('方式の性質：')) || '';
+  const ids = label => { const m = new RegExp(`${label}（([^）]*)）`).exec(line); return m ? (m[1].match(/`([a-z]+)`/g) || []).map(s => s.slice(1, -1)).sort().join() : null; };
+  const ofModes = f => Object.keys(M).filter(id => id !== 'custom' && !EXCLUDED[id] && f(M[id])).sort().join();
+  const lists = [['連続で小数', ofModes(d => d.model === 'series' && typeof d.writeAxes === 'function')], ['連続で整数', ofModes(d => d.model === 'series' && typeof d.writeAxes !== 'function')],
+    ['区間ごとで整数', ofModes(d => d.model === 'table')]].map(([label, w]) => [label, ids(label), w]);
+  check('SKILL.md の方式の性質の一覧が定義と合う（除く方式を除き，custom 以外のすべて）', lists.every(([, got, w]) => got === w), JSON.stringify(lists));
+}
+
 console.log(failed ? `${failed} 件 FAIL` : 'errors: none');
 process.exitCode = failed ? 1 : 0;

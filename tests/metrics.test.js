@@ -202,17 +202,9 @@ const problems = fs.readFileSync(path.join(outDir(exp, 'exp2'), 'problems.txt'),
 {
   const vm = require('vm');
   const C = require('../tools/collect/metrics-calc');
+  const { dummy, loadCore } = require('./_core-vm');
   const coreFile = f => fs.readFileSync(path.join(__dirname, '..', 'core', f), 'utf8');
-  // ブラウザの部品の代わり：何を読んでも呼んでも自分を返す
-  const dummy = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : dummy), apply: () => dummy, set: () => true });
-  // core/ のファイルを AH._ に real の値を入れて読み，AH._ に足された関数を使う．real に無い名前は dummy
-  function loadCore(files, real) {
-    const _ = new Proxy(real, { get: (t, k) => (k in t ? t[k] : dummy) });
-    const ctx = vm.createContext({ AH: { _ }, document: dummy, localStorage: dummy, window: dummy, console });
-    for (const f of files) vm.runInContext(coreFile(f), ctx, { filename: f });
-    return real;
-  }
-  const S = { meta: {}, data: { points: {} } };
+  const S ={ meta: {}, data: { points: {} } };
   const R = loadCore(['range.js'], { S, video: { currentTime: 0 }, $: () => dummy, clamp: (x, a, b) => Math.min(b, Math.max(a, x)), addLog: () => {}, fps: () => 60 });
   // core/range.js は区切りを小数 4 桁に丸める（edgesNow）．写しは丸めないので，その分だけ許す
   const ranges = [{ start: 0, count: 4, bin: 1, target: 4 }, { start: 0.5, count: 3, bin: 2, target: 5.7 }, { start: 1, count: 3, bin: 1.5, target: 3 }, { start: 0.25, count: 5, bin: 0.3333 },
@@ -258,6 +250,13 @@ const problems = fs.readFileSync(path.join(outDir(exp, 'exp2'), 'problems.txt'),
     else if (!ow || JSON.stringify(copy) !== JSON.stringify(real)) { same = false; info = JSON.stringify({ n, pts, from, t1, val, restoreT, copy, real }); }
   }
   check('変化点：metrics-calc の idxAt・valueIn・overwriteTo・restoreAfter が core/series.js・core/stroke.js と同じ結果', same, info);
+
+  // 方式の分類と初期値の決め打ちが modes/*.js の定義（model・writeAxes・init・unbounded）と合うか
+  const M = require('./_core-vm').loadModes();
+  const writers = Object.keys(M).filter(id => id !== 'custom' && M[id].model === 'series' && typeof M[id].writeAxes === 'function').sort();
+  check('方式の分類：連続の方式（CONT_MODES）は model が series で writeAxes を持つ方式（custom を除く）', [...C.CONT_MODES].sort().join() === writers.join(), `${[...C.CONT_MODES].sort().join()} / ${writers.join()}`);
+  const inits = [...C.CONT_MODES, 'custom'].map(id => [id, C.initOf(id), M[id].init.v, M[id].init.a, M[id].unbounded === true]);
+  check('方式の分類：初期値（initOf）が定義の init と同じで，0 なのは上下限の無い方式', inits.every(([, x, v, a, ub]) => x === v && x === a && (x === 0) === ub), JSON.stringify(inits));
 }
 
 console.log(r && r.written ? `written ${r.written.length}` : '');
