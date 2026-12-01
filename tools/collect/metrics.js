@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
-const { readTrialZip, readJson, experimentFile, readSettings, csvWrite } = require('./lib');
+const { readDataZips, readJson, experimentFile, readSettings, csvWrite } = require('./lib');
 const { adopt } = require('./aggregate');
 const { analyzeTrial } = require('./metrics-calc');
 
@@ -69,17 +69,11 @@ function run(expDir, cli = {}) {
   expDir = path.resolve(expDir);
   const opts = options(expDir, cli);
   const dataDir = path.join(expDir, 'データ'), unread = [];
-  const people = fs.existsSync(dataDir) ? fs.readdirSync(dataDir, { withFileTypes: true }).filter(d => d.isDirectory() && d.name !== '全員分' && d.name !== '行動指標').map(d => d.name) : [];
   const byExp = new Map();
-  for (const p of people) {
-    const zdir = path.join(dataDir, p, 'annotator');
-    if (!fs.existsSync(zdir)) continue;
-    for (const f of fs.readdirSync(zdir).filter(n => /\.zip$/i.test(n)).sort()) {
-      const t = readTrialZip(path.join(zdir, f));
-      if (!t) { unread.push(`${f}（実験モードの zip として読めません）`); continue; }
-      const k = t.exp || '名前なし';
-      byExp.set(k, [...(byExp.get(k) || []), t]);
-    }
+  for (const { file, trial: t } of readDataZips(dataDir)) {
+    if (!t) { unread.push(`${file}（実験モードの zip として読めません）`); continue; }
+    const k = t.exp || '名前なし';
+    byExp.set(k, [...(byExp.get(k) || []), t]);
   }
   const written = [], summary = [];
   for (const [name, all] of byExp) {

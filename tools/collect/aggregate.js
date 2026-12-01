@@ -3,9 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
-const { readTrialZip, csvParse, csvWrite } = require('./lib');
+const { participantDirs, readDataZips, KEYS, keysOf, csvParse, csvWrite } = require('./lib');
 
-const KEYS = ['participant', 'trial', 'practice', 'condition', 'method', 'video', 'redo'];
 const SUMMARY = 'trials.csv';   // 要約は zip ごとに「その時点までの全試行」が入る
 
 const endOf = t => Date.parse(t.endIso) || 0;
@@ -79,20 +78,15 @@ function stack(tables, keys) {
 function aggregate(expDir) {
   const dataDir = path.join(expDir, 'データ'), outDir = path.join(dataDir, '全員分');
   const skipped = [], all = [];
-  const people = fs.existsSync(dataDir) ? fs.readdirSync(dataDir, { withFileTypes: true }).filter(d => d.isDirectory() && d.name !== '全員分').map(d => d.name) : [];
-  for (const p of people) {
-    const zdir = path.join(dataDir, p, 'annotator');
-    if (!fs.existsSync(zdir)) continue;
-    for (const f of fs.readdirSync(zdir).filter(n => /\.zip$/i.test(n)).sort()) {
-      const t = readTrialZip(path.join(zdir, f));
-      if (t) all.push(t); else skipped.push(`${f}（実験モードの zip として読めません）`);
-    }
+  const people = participantDirs(dataDir);
+  for (const { file, trial } of readDataZips(dataDir)) {
+    if (trial) all.push(trial); else skipped.push(`${file}（実験モードの zip として読めません）`);
   }
   const adopted = adopt(all, skipped);
   const bySuffix = new Map();
   const add = (suf, table) => bySuffix.set(suf, [...(bySuffix.get(suf) || []), table]);
   for (const t of adopted) {
-    const prefix = { participant: t.pid, trial: String(t.trial + 1), practice: t.practice ? '1' : '0', condition: t.condition, method: t.method, video: t.video, redo: String(t.redo) };
+    const prefix = keysOf(t);
     for (const c of t.csvs) if (c.suffix !== SUMMARY) add(c.suffix, { prefix, rows: csvParse(c.text) });
   }
   // 要約は参加者ごとに最も遅く終えた zip のものだけ（試行の列はすでに入っているので，参加者だけを足す）

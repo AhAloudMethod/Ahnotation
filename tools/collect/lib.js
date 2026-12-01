@@ -91,6 +91,31 @@ function readSettings(expDir) {
   try { return readJson(file); } catch (e) { throw new Error(`ツール/設定.json を読めません（${e.message}）`); }
 }
 
+// データ/ の下の，参加者のフォルダではないもの（ツールが毎回作り直す出力の置き場）．
+// 全員分：aggregate.js，行動指標：metrics.js，一致度：tools/alpha/alpha.js，分析：analyze_surveys.py
+const OUTPUT_DIRS = new Set(['全員分', '行動指標', '一致度', '分析']);
+
+// データ/ の下の参加者のフォルダ名．データ/ が無ければ空
+function participantDirs(dataDir) {
+  if (!fs.existsSync(dataDir)) return [];
+  return fs.readdirSync(dataDir, { withFileTypes: true }).filter(d => d.isDirectory() && !OUTPUT_DIRS.has(d.name)).map(d => d.name);
+}
+
+// データ/<参加者>/annotator/ の zip を，参加者ごとに名前順で読む．[{ dir: 参加者のフォルダ名, file: zip の名前, trial: readTrialZip の結果（読めなければ null） }]
+function readDataZips(dataDir) {
+  const out = [];
+  for (const p of participantDirs(dataDir)) {
+    const zdir = path.join(dataDir, p, 'annotator');
+    if (!fs.existsSync(zdir)) continue;
+    for (const f of fs.readdirSync(zdir).filter(n => /\.zip$/i.test(n)).sort()) out.push({ dir: p, file: f, trial: readTrialZip(path.join(zdir, f)) });
+  }
+  return out;
+}
+
+// 全員分の表（aggregate.js）と一致度（tools/alpha/alpha.js）で，試行の CSV の先頭に足す列とその値
+const KEYS = ['participant', 'trial', 'practice', 'condition', 'method', 'video', 'redo'];
+const keysOf = t => ({ participant: t.pid, trial: String(t.trial + 1), practice: t.practice ? '1' : '0', condition: t.condition, method: t.method, video: t.video, redo: String(t.redo) });
+
 const expand = p => p.replace(/%([^%]+)%/g, (all, k) => (process.env[k] !== undefined ? process.env[k] : all));
 
 // <実験フォルダ>/ツール/設定.json を読む．無ければ既定を使う
@@ -143,4 +168,4 @@ function matchGlob(rel, pattern) {
   return re.test(rel.replace(/\\/g, '/'));
 }
 
-module.exports = { unzip, readTrialZip, stripBom, readJson, experimentFile, readSettings, loadConfig, csvParse, csvWrite, matchGlob };
+module.exports = { unzip, readTrialZip, OUTPUT_DIRS, participantDirs, readDataZips, KEYS, keysOf, stripBom, readJson, experimentFile, readSettings, loadConfig, csvParse, csvWrite, matchGlob };
