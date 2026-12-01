@@ -285,10 +285,7 @@
   const videoBase = n => String(n || '').replace(/\.[^.]+$/, '');
   const fileOf = p => (p.session ? videoBase(p.session.meta.video_file) : p.csvs[0].video);
   // 結果の知らせ（画面上部の案内。ステータス欄は画面の更新で消えるので使わない）。使わなかったファイルがあれば長めに出す
-  function notify(msg, ok) {
-    const el = $('hint'); el.textContent = msg; el.hidden = false; el.classList.toggle('ok', ok);
-    clearTimeout(notify.tm); notify.tm = setTimeout(() => { el.hidden = true; }, ok ? 3000 : 8000);
-  }
+  const notify = (msg, ok) => _.hint(msg, ok, ok ? 3000 : 8000);
   // 使わなかった CSV は上の案内に出す。読み込めずに飛ばした値（warns）と、方式に合わせて直して読んだ CSV（convs）は、確かめられるよう一覧をダイアログで出す
   const report = (p, { warns, notes, convs }) => {
     const ns = [...p.skipped.map(n => `${n}（読めない種類のファイル）`), ...notes];
