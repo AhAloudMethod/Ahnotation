@@ -14,11 +14,13 @@
   const E = () => RG().edges || null;
   const nSec = () => (E() ? E().length - 1 : RG().count);
   const binStart = s => (E() ? E()[clamp(s, 0, E().length - 1)] : RG().start + s * RG().bin);
-  // 評価区間の終わり：決めた終了（最後の区間の中にあるとき）か、区間の区切り
-  const rangeEnd = () => {
-    if (E()) return E()[E().length - 1];
-    const r = RG(), full = binStart(r.count); return r.target != null ? Math.min(full, Math.max(r.target, full - r.bin + 1e-3)) : full;
+  // 評価区間の終わり：区切りを置いたときは最後の区切り、等間隔なら決めた終了（最後の区間の中にあるとき）か区間の区切り。
+  // r は評価区間の形（今の区間のほか、覚えてある区間・発声者の結果の区間にも使う）
+  const rangeEndOf = r => {
+    if (r.edges) return r.edges[r.edges.length - 1];
+    const full = r.start + r.count * r.bin; return r.target != null ? Math.min(full, Math.max(r.target, full - r.bin + 1e-3)) : full;
   };
+  const rangeEnd = () => rangeEndOf(RG());
   const binEnd = s => (s >= nSec() - 1 ? rangeEnd() : binStart(s + 1));   // 区間 s の終わり（最後の区間は短いことがある）
   const binAt = t => {
     const e = E(); if (!e) return Math.floor((t - RG().start) / RG().bin + 1e-6);
@@ -119,7 +121,7 @@
   for (const id of ['rgStart', 'rgEnd', 'rgCount', 'rgBin', 'rgLabel']) $(id).addEventListener('change', undoable(() => onRangeInput(id)));
   const setEnd = undoable(end => { if (E()) { setBounds(null, end); return; } const r = RG(); setRange({ count: countFor(r.start, Math.max(r.start + r.bin, end), r.bin), target: end }); });
   // 今の時刻：今表示しているフレームの始まりに揃える（1フレーム移動で合わせた位置をそのまま区切りにする）
-  const nowT = () => (_.frameStart ? _.frameStart(video.currentTime) : +video.currentTime.toFixed(3));
+  const nowT = () => _.frameStart(video.currentTime);
   $('rgNow').addEventListener('click', undoable(e => { if (E()) { setBounds(nowT(), null); e.target.blur(); return; } const r = RG(), target = r.target ?? (r.start + r.count * r.bin), start = nowT(); setRange({ start, count: countFor(start, Math.max(start + r.bin, target), r.bin) }); e.target.blur(); }));
   $('rgEndNow').addEventListener('click', e => { setEnd(nowT()); e.target.blur(); });
   $('rgFit').addEventListener('click', e => { setEnd(S.meta.duration); e.target.blur(); });
@@ -188,10 +190,10 @@
     if (e[e.length - 1] <= e[0]) { hint('終了は開始より後にしてください'); syncRangeUI(); return; }
     setEdges(e);
   }
-  // 区切りを等間隔（bin 秒ごと）にする。開始と終了はそのまま（Excel の区切り「1秒固定」で使う）
-  function uniformRange(bin = 1) {
-    const start = binStart(0), end = rangeEnd();
-    setRange({ edges: null, start, bin, target: end, count: countFor(start, Math.max(start + bin, end), bin) });
+  // 区切りを等間隔（bin 秒ごと）にする。開始と終了は渡さなければ今のまま（Excel の区切り「1秒固定」で使う）。
+  // 実験モードの「1秒固定」の試行は setup.json の開始・終了と、列の表記などの項目（more）を渡す（core/experiment.js）
+  function uniformRange(bin = 1, start = binStart(0), end = rangeEnd(), more = {}) {
+    setRange({ edges: null, start, bin, target: end, count: countFor(start, Math.max(start + bin, end), bin), ...more });
   }
   $('cutAdd').addEventListener('click', e => { addCut(nowT()); e.currentTarget.blur(); });
   $('cutDel').addEventListener('click', e => { delCut(video.currentTime || 0); e.currentTarget.blur(); });
@@ -210,5 +212,5 @@
     setEdges([e0[0], ...inner, e0[e0.length - 1]]); addLog('range_cut', { value: 'list', detail: inner.join(' ') }); e.target.blur();
   }));
 
-  Object.assign(_, { uniformRange, countFor, addCut, delCut, moveCut, cutEdges: edgesNow, setCutEdges: setEdges, loadRange, storeRange, saveRange, setRange, setEnd, defaultRange, RG, nSec, binStart, binEnd, rangeEnd, binAt, curSec, inputSec, inRange, secLabel, rangeSig, syncRangeUI });
+  Object.assign(_, { uniformRange, nowT, countFor, addCut, delCut, moveCut, cutEdges: edgesNow, setCutEdges: setEdges, loadRange, storeRange, saveRange, setRange, setEnd, defaultRange, RG, nSec, binStart, binEnd, rangeEnd, rangeEndOf, binAt, curSec, inputSec, inRange, secLabel, rangeSig, syncRangeUI });
 })();

@@ -299,7 +299,7 @@
       const e = r.edges, end = e[e.length - 1];
       if (end > D + tol) return `評価区間の終了（${end} 秒）が動画の長さ（${D.toFixed(3)} 秒）を超えています`;
       const edges = self ? [e[0], end] : e.slice(); edges[edges.length - 1] = Math.min(end, D);
-      if (sec1) { const s0 = edges[0], e1 = edges[edges.length - 1]; setRange({ edges: null, start: s0, bin: 1, label, target: e1, count: _.countFor(s0, Math.max(s0 + 1, e1), 1) }); return null; }
+      if (sec1) { _.uniformRange(1, edges[0], edges[edges.length - 1], { label, labelZero }); return null; }
       setRange({ edges, start: edges[0], target: edges[edges.length - 1], count: edges.length - 1, bin: r.bin || 1, label });
       return null;
     }
@@ -307,7 +307,7 @@
     if (end > D + tol) return `評価区間の終了（${end} 秒）が動画の長さ（${D.toFixed(3)} 秒）を超えています`;
     if (start >= Math.min(end, D)) return `評価区間の開始（${start} 秒）が終了より後ろです`;
     const e = Math.min(end, D);
-    if (sec1) setRange({ edges: null, start, bin: 1, label, target: e, count: _.countFor(start, Math.max(start + 1, e), 1) });
+    if (sec1) _.uniformRange(1, start, e, { label, labelZero });
     else if (self) setRange({ edges: [start, e], start, bin, label, target: e, count: 1 });
     else setRange({ edges: null, start, bin, label, target: e, count: _.countFor(start, Math.max(start + bin, e), bin) });
     return null;
@@ -746,9 +746,7 @@
   function videoEntry(r, dur) {
     const r4 = x => +(+x).toFixed(4), d = dur ? { duration: +dur.toFixed(3) } : {};
     if (r.edges) return { edges: r.edges.map(r4), label: r.label || 'countdown', ...d };
-    const full = r.start + r.count * r.bin;
-    const end = r.target != null ? Math.min(full, Math.max(r.target, full - r.bin + 1e-3)) : full;
-    return { start: r4(r.start), end: r4(end), bin: r.bin, label: r.label || 'countdown', ...d };
+    return { start: r4(r.start), end: r4(_.rangeEndOf(r)), bin: r.bin, label: r.label || 'countdown', ...d };
   }
   async function setupExport(list) {
     const { videos, setupFile, cfgFile } = readFolder(list);
