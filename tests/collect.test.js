@@ -568,7 +568,7 @@ function makeFile(file, size, mtime) {
     && /node "%~dp0aggregate\.js" "%~dp0\.\."/.test(fs.readFileSync(path.join(SRC, '2_全員終わったら_表にまとめる.bat'), 'latin1')));
   const sample = JSON.parse(fs.readFileSync(path.join(SRC, '設定.json'), 'utf8'));
   check('設定の見本の logs は空', Array.isArray(sample.logs) && sample.logs.length === 0 && sample.zips && sample.recordings);
-  const buf = fs.readFileSync(ZIP), ents = unzip(buf), names = fs.readdirSync(SRC).sort();
+  const buf = fs.readFileSync(ZIP), ents = unzip(buf), names = fs.readdirSync(SRC, { withFileTypes: true }).filter(d => d.isFile()).map(d => d.name).sort();   // build-collect と同じくファイルだけ（Python のテストが作る __pycache__ を除く）
   check('配布用の zip が tools/collect/ と一致する（npm run build-collect で作り直す）', ents.map(e => e.name).sort().join() === names.map(n => `ツール/${n}`).join()
     && ents.every(e => e.data.equals(fs.readFileSync(path.join(SRC, e.name.slice('ツール/'.length))))), ents.map(e => e.name).join());
   let flags = true;
