@@ -17,7 +17,7 @@ function makeFolder(name, files, videos) {
   return dir;
 }
 const DIR = makeFolder('exp_passes', {
-  'experiment.json': { name: 'passtest', participants: { P01: [{ mode: 'carma', video: 'a.mp4', options: { passes: ['v', 'a'] }, condition: 'CARMA' }] } },
+  'experiment.json': { name: 'passtest', participants: { P01: [{ mode: 'carma', video: 'a.mp4', options: { passes: ['v', 'a'] }, settings: { graphEdit: true }, condition: 'CARMA' }] } },
   'setup.json': { settings: { listen: false, timer: true }, videos: { 'a.mp4': { start: 0, end: 4, bin: 1, label: 'countdown' } } },
 }, ['a.mp4']);
 
@@ -142,6 +142,29 @@ function readZip(buf) {
   check('_60hz.csv に快度と覚醒度の両方の値が入る', hz.length > 10 && hz.slice(1).some(l => l.split(',')[2] !== '5' && l.split(',')[2] !== '') && hz.slice(1).some(l => l.split(',')[3] !== '5' && l.split(',')[3] !== ''), hz.slice(0, 2).join(' | '));
   const sum = (z[Object.keys(z).find(k => k.endsWith('_trials.csv'))] || '').trim().split('\n');
   check('要約は 1 行（試行は 1 つ）', sum.length === 2, sum.join(' | '));
+
+  // 機器で入力する試行（DARMA・CARMA・入力がゲームパッドのカスタム）は，グラフをなぞる編集を既定で切る．試行の settings に書けばそれに従う
+  {
+    const dir = makeFolder('exp_device', {
+      'experiment.json': { name: 'devtest', participants: { P01: [
+        { mode: 'darma', video: 'a.mp4' }, { mode: 'carma', video: 'a.mp4' }, { mode: 'custom', video: 'a.mp4', options: { rep: 'sliders', input: 'gamepad' } },
+        { mode: 'custom', video: 'b.mp4', options: { rep: 'sliders', input: 'mouse' } }, { mode: 'emujoy', video: 'a.mp4' }, { mode: 'rcea', video: 'a.mp4' },
+        { mode: 'darma', video: 'b.mp4', settings: { graphEdit: true } }, { mode: 'custom', video: 'c.mp4', options: { rep: 'sliders', input: 'gamepad', scale: 'rel' } }] } },
+      'setup.json': { settings: { graphEdit: true, listen: false } },
+    }, ['a.mp4', 'b.mp4', 'c.mp4']);
+    const ctx2 = await b.newContext({ viewport: { width: 1280, height: 860 } }), pg = await ctx2.newPage(); pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto(URL);
+    const got = [];
+    for (let i = 0; i < 8; i++) {
+      await pg.reload(); await pg.setInputFiles('#expDir', dir); await pg.waitForSelector('#expGo');
+      await pg.selectOption('#expFrom', { index: i }); await pg.click('#expGo');
+      await pg.waitForFunction(() => AH._.expState() === 'ready');
+      got.push(await pg.evaluate(() => document.getElementById('graphEdit').checked));
+    }
+    check('機器で入力する試行（DARMA・CARMA・ゲームパッドのカスタム）はグラフの編集を切り，ほかは全体の設定のまま．試行の settings が優先し，相対の尺度（入力はマウスに戻る）は切らない',
+      JSON.stringify(got) === JSON.stringify([false, false, false, true, true, true, true, true]), JSON.stringify(got));
+    await ctx2.close();
+  }
 
   console.log('errs', errs.length ? errs.join(' / ') : 'none');
   await b.close();

@@ -332,6 +332,8 @@
     X.range = E.rangeFor(X.cfg, t);
     _.selectMode(t.mode);
     S.meta.options = { ...S.meta.options, ...(t.options || {}) };
+    // 機器で入力する方式（device：DARMA・CARMA・入力がゲームパッドのカスタム）は、マウスでグラフをなぞる編集を既定で切る。試行の settings に graphEdit があればそれに従う
+    if (!(t.settings && 'graphEdit' in t.settings) && _.M && _.M.device && _.M.device()) X.set.graphEdit = false;
     applySettings(X.set);
     _.remount();
     if (t.record) { setState('pick'); return; }

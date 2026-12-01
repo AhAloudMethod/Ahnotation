@@ -611,7 +611,7 @@ exp2/
 | `rate` | `1` | 再生速度（`0.5`，`0.75`，`1`） |
 | `afterWrite` | `"hold"` | 記録を上書きしたあとの値（`hold`：離した値のまま続ける，`restore`：元の記録に戻す） |
 | `timeline` | `true` | 評価グラフを出す |
-| `graphEdit` | `true` | グラフをなぞって値を編集する（`timeline` が `true` のときだけ効く） |
+| `graphEdit` | `true` | グラフをなぞって値を編集する（`timeline` が `true` のときだけ効く）．機器で入力する試行（DARMA・CARMA・入力がゲームパッドのカスタム）は，試行の `settings` に書かない限り `false` にする |
 | `grid` | `true` | グリッド線を表示する |
 | `f0` | `false` | 音声の F0 を表示する |
 | `voiced` | `true` | 発声の区間を評価グラフに表示する |
