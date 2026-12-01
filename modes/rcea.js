@@ -1,7 +1,7 @@
 // ---- RCEA（円形の仮想ジョイスティック・象限色・画面枠の色）。ジョイスティックは動画の外（ツールの列）に置く ----
 (() => {
   const { pen } = AH;
-  const { opts, h, stored, nowRow, toggle, circleVal, bindHold, stick, gridCircle } = AH.ui;
+  const { opts, h, stored, nowRow, toggle, circleVal, bindHold, stick, drawCircleFrame } = AH.ui;
   let pad, g, now; const PAD = 22;   // 円の外に軸のラベルを書く余白
   const stk = stick(true);   // ジョイスティック（円の外は円周に吸着）
   const spring = () => !!opts().spring;
@@ -21,23 +21,14 @@
     resize() { g = AH.fitCanvas(pad); },
     update(t) {
       if (!g) return;
-      const w = pad.clientWidth, R = (w - PAD * 2) / 2, cx = PAD + R, cy = PAD + R;
       const cur = stk.on() ? stk.shown(t) : pen.down || (AH.listenLive() && !spring()) ? { v: pen.v, a: pen.a } : (spring() && !AH.reviewing() ? { v: 5, a: 5 } : stored(t));
-      g.clearRect(0, 0, w, w);
-      const qs = [['hh', -Math.PI / 2, 0], ['hl', Math.PI, 1.5 * Math.PI], ['ll', Math.PI / 2, Math.PI], ['lh', 0, Math.PI / 2]];
-      for (const [k, a0, a1] of qs) {
-        const col = AH.quadColor(k[1] === 'h' ? 9 : 1, k[0] === 'h' ? 9 : 1);
-        g.fillStyle = AH.rgba(col, 0.35); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a1); g.closePath(); g.fill();
-      }
-      g.strokeStyle = AH.css('--line'); g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
-      gridCircle(g, cx, cy, R);
-      // 軸のラベル：上＝覚醒の高い側、下＝低い側、左＝快度の低い側、右＝高い側
-      const V = AH.ax('v'), A = AH.ax('a');
-      g.fillStyle = AH.css('--muted'); g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
-      g.fillText(A.hi, cx, cy - R - 8); g.fillText(A.lo, cx, cy + R + 16);
-      g.save(); g.translate(cx - R - 8, cy); g.rotate(-Math.PI / 2); g.fillText(V.lo, 0, 0); g.restore();
-      g.save(); g.translate(cx + R + 8, cy); g.rotate(Math.PI / 2); g.fillText(V.hi, 0, 0); g.restore();
-      g.textAlign = 'left';
+      const { R, cx, cy } = drawCircleFrame(g, pad.clientWidth, PAD, { under: ({ R, cx, cy }) => {   // 象限の色
+        const qs = [['hh', -Math.PI / 2, 0], ['hl', Math.PI, 1.5 * Math.PI], ['ll', Math.PI / 2, Math.PI], ['lh', 0, Math.PI / 2]];
+        for (const [k, a0, a1] of qs) {
+          const col = AH.quadColor(k[1] === 'h' ? 9 : 1, k[0] === 'h' ? 9 : 1);
+          g.fillStyle = AH.rgba(col, 0.35); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a1); g.closePath(); g.fill();
+        }
+      } });   // 軸のラベル：上＝覚醒の高い側、下＝低い側、左＝快度の低い側、右＝高い側
       const x = cx + (cur.v - 5) / 4 * R, y = cy - (cur.a - 5) / 4 * R;
       g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill();
       g.strokeStyle = AH.isWriting() ? AH.css('--pen') : 'rgba(0,0,0,.55)'; g.lineWidth = 2; g.stroke();

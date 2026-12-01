@@ -181,6 +181,39 @@
     }
     return q;
   }
+  // 円の入力面（FEELTRACE・RCEA・カスタムの円）：幅 w の正方形に余白 pad で円を置く。R が値 1〜9 の幅の半分
+  function circleGeom(w, pad) {
+    const R = (w - pad * 2) / 2, cx = pad + R, cy = pad + R;
+    return { R, cx, cy, X: v => cx + (v - 5) / 4 * R, Y: a => cy - (a - 5) / 4 * R };
+  }
+  // 円の枠を描いて circleGeom を返す。o：under（円の線より下に塗るもの。RCEA の象限の色）・cross（破線の十字）・
+  // labels（[上, 下, 左, 右]。省くと今の軸の両端）・gap（左右のラベルを円から離す距離。縦書きで置く）
+  function drawCircleFrame(g, w, pad, o = {}) {
+    const q = circleGeom(w, pad), { R, cx, cy } = q;
+    g.clearRect(0, 0, w, w);
+    if (o.under) o.under(q);
+    g.strokeStyle = AH.css('--line'); g.lineWidth = 1;
+    g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
+    if (o.cross) { g.setLineDash([3, 3]); g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke(); g.setLineDash([]); }
+    gridCircle(g, cx, cy, R);
+    const V = AH.ax('v'), A = AH.ax('a'), [top, bottom, left, right] = o.labels || [A.hi, A.lo, V.lo, V.hi], gap = o.gap || 8;
+    g.fillStyle = AH.css('--muted'); g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
+    g.fillText(top, cx, cy - R - 8); g.fillText(bottom, cx, cy + R + 16);
+    g.save(); g.translate(cx - R - gap, cy); g.rotate(-Math.PI / 2); g.fillText(left, 0, 0); g.restore();
+    g.save(); g.translate(cx + R + gap, cy); g.rotate(Math.PI / 2); g.fillText(right, 0, 0); g.restore();
+    g.textAlign = 'left';
+    return q;
+  }
+  // 色の濃さ：中性（強度 0）で 0.25、最大の強度で 1（FEELTRACE の位置の色・RCEA とカスタムの画面枠の色）
+  const strength = it => 0.25 + 0.75 * it;
+  // 位置の色（FEELTRACE・カスタム）：位置の色相に、強度に応じた濃さ
+  const posColor = (v, a) => AH.rgba(AH.gradColor(v, a), strength(AH.intensity(v, a)));
+  // 線の軌跡（EMuJoy・カスタム）：trail() の点列を、古いほど薄く線でつなぐ。k は最新の線の濃さ（EMuJoy 0.6、FEELTRACE の円の軌跡 0.5）
+  function drawTrailLine(g, tr, X, Y, col, k) {
+    g.strokeStyle = col; g.lineWidth = 2;
+    for (let i = 1; i < tr.length; i++) { g.globalAlpha = k * (1 - tr[i].age); g.beginPath(); g.moveTo(X(tr[i - 1].v), Y(tr[i - 1].a)); g.lineTo(X(tr[i].v), Y(tr[i].a)); g.stroke(); }
+    g.globalAlpha = 1;
+  }
   // 過去 sec 秒の軌跡を点列で返す。実際に評価した範囲だけを使う：書き込み中はその書き始めから、
   // それ以外は最初に記録した時刻から（書き始める前の値＝初期値 5・5 などから線を引かない）
   const firstWritten = () => Math.min(...['v', 'a'].map(ax => { const p = S.data.points[ax].find(q => !q.init); return p ? p.t : Infinity; }));
@@ -605,7 +638,7 @@
   }
 
   AH.ui = {
-    opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindHold, planeCanvas, drawSquareFrame, gridCircle, gridBar, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
+    opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindHold, planeCanvas, drawSquareFrame, circleGeom, drawCircleFrame, strength, posColor, drawTrailLine, gridCircle, gridBar, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
     secStrip, lockNote, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, dead, stick, sliders, passSelector, rankPad,
   };
 })();

@@ -1,7 +1,7 @@
 // カスタム：設計軸を自由に組み合わせる（先行研究にない組み合わせも作れる）
 (() => {
   const { S, pen, video } = AH;
-  const { opts, live, follower, h, stored, nowRow, armHint, squareVal, circleVal, drawSquareFrame, gridCircle, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail, secStrip, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
+  const { opts, live, follower, h, stored, nowRow, armHint, squareVal, circleVal, drawSquareFrame, drawCircleFrame, posColor, drawTrailLine, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail, secStrip, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
   const o = () => opts();
   const follow = follower();
   // インタフェース（rep）。grid・sam・buttons は1〜9の整数だけ、rank8 は変化の方向（相対イベント）
@@ -282,16 +282,8 @@
   }
   function drawPlaneLike(t, cv) {
     const w = c.clientWidth; let X, Y;
-    if (o().rep === 'circle') {
-      const R = (w - PAD * 2) / 2, cx = PAD + R, cy = PAD + R;
-      X = v => cx + (v - 5) / 4 * R; Y = a => cy - (a - 5) / 4 * R;
-      g.clearRect(0, 0, w, w); g.strokeStyle = AH.css('--line'); g.lineWidth = 1;
-      g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
-      g.setLineDash([3, 3]); g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke(); g.setLineDash([]);
-      g.fillStyle = AH.css('--muted'); g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
-      gridCircle(g, cx, cy, R);
-      const V = AH.ax('v'), A = AH.ax('a');
-      g.fillText(A.hi, cx, cy - R - 8); g.fillText(A.lo, cx, cy + R + 16); g.textAlign = 'right'; g.fillText(V.lo, cx - R - 4, cy + 4); g.textAlign = 'left'; g.fillText(V.hi, cx + R + 4, cy + 4);
+    if (o().rep === 'circle') {   // 円の枠とラベルは FEELTRACE と同じ（左右のラベルは縦書き）
+      ({ X, Y } = drawCircleFrame(g, w, PAD, { cross: true, gap: 12 }));
     } else if (o().rep === 'grid') {
       const s9 = (w - PAD * 2) / 9; g.clearRect(0, 0, w, w);
       for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
@@ -307,11 +299,10 @@
     if (cv.v == null || cv.a == null) return;
     const ink = AH.isWriting() ? AH.css('--pen') : AH.css('--ink');
     if (o().trail && o().time === 'cont') {
-      const tr = trail(t, 1.5, 24, cv).map(p => ({ ...p, ...(other() ? { [other()]: 5 } : {}) })); g.strokeStyle = ink; g.lineWidth = 2;
-      for (let i = 1; i < tr.length; i++) { g.globalAlpha = 0.5 * (1 - tr[i].age); g.beginPath(); g.moveTo(X(tr[i - 1].v), Y(tr[i - 1].a)); g.lineTo(X(tr[i].v), Y(tr[i].a)); g.stroke(); }
-      g.globalAlpha = 1;
+      // 軌跡の濃さは元の方式にそろえる：四角は EMuJoy（0.6）、円は FEELTRACE の縮む円の軌跡（0.5）
+      drawTrailLine(g, trail(t, 1.5, 24, cv).map(p => ({ ...p, ...(other() ? { [other()]: 5 } : {}) })), X, Y, ink, o().rep === 'circle' ? 0.5 : 0.6);
     }
-    const col = o().color ? AH.rgba(AH.gradColor(cv.v, cv.a), 0.35 + 0.65 * AH.intensity(cv.v, cv.a)) : ink;
+    const col = o().color ? posColor(cv.v, cv.a) : ink;   // 位置の色の濃さは FEELTRACE と同じ
     if (o().face) drawFace(g, X(cv.v), Y(cv.a), cv.v, cv.a, o().color ? AH.rgba(AH.gradColor(cv.v, cv.a), 1) : ink);
     else { g.fillStyle = col; g.beginPath(); g.arc(X(cv.v), Y(cv.a), 8, 0, 7); g.fill(); if (AH.isWriting()) { g.strokeStyle = ink; g.lineWidth = 2; g.stroke(); } }
   }

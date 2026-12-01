@@ -1,7 +1,7 @@
 // ---- EMuJoy（四角い平面・顔・尾） ----
 (() => {
   const { pen } = AH;
-  const { opts, h, shown, nowRow, toggle, squareVal, bindHold, planeCanvas, drawSquareFrame, trail, drawFace, stick } = AH.ui;
+  const { opts, h, shown, nowRow, toggle, squareVal, bindHold, planeCanvas, drawSquareFrame, trail, drawTrailLine, drawFace, stick } = AH.ui;
   let c, g, now; const PAD = 22;
   const stk = stick();   // ジョイスティックが使える間は記録オン（B）の間の記録
   AH.register({
@@ -19,9 +19,7 @@
       if (!g) return;
       const q = drawSquareFrame(g, c, PAD), cur = stk.on() ? stk.shown(t) : shown(t), col = AH.isWriting() ? AH.css('--pen') : AH.css('--ink');
       if (opts().tail) {
-        const tr = trail(t, 1.5, 24, cur); g.strokeStyle = col; g.lineWidth = 2;
-        for (let i = 1; i < tr.length; i++) { g.globalAlpha = 0.6 * (1 - tr[i].age); g.beginPath(); g.moveTo(q.X(tr[i - 1].v), q.Y(tr[i - 1].a)); g.lineTo(q.X(tr[i].v), q.Y(tr[i].a)); g.stroke(); }
-        g.globalAlpha = 1;
+        drawTrailLine(g, trail(t, 1.5, 24, cur), q.X, q.Y, col, 0.6);
       }
       if (opts().face) drawFace(g, q.X(cur.v), q.Y(cur.a), cur.v, cur.a, col);
       else { g.fillStyle = col; g.beginPath(); g.arc(q.X(cur.v), q.Y(cur.a), 6, 0, 7); g.fill(); }
