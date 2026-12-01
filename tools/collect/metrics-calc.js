@@ -2,7 +2,11 @@
 // 定義は docs/superpowers/specs/2026-11-20-behavior-metrics-design.md．Node の標準モジュールと lib.js だけを使う
 const { csvParse } = require('./lib');
 
+// 方式の分類は modes/*.js の定義の写し（配る ツール/ には modes/ が無い）．一致は tests/metrics.test.js で確かめる．
+// 連続の方式：model が 'series' で，記録オンの間に書き込む（writeAxes がある）もの．custom は family で options から決める
 const CONT_MODES = new Set(['carma', 'darma', 'ranktrace', 'throttle', 'emujoy', 'feeltrace', 'rcea', 'halolight']);
+// 値の初期値（定義の init）．上下限の無い（unbounded）ranktrace だけ 0
+const initOf = mode => (mode === 'ranktrace' ? 0 : 5);
 const STILL_WINDOW = 0.5;   // 止めていたかを見る窓（動画の秒）
 
 // 方式の分類：'discrete'（区間ごと）・'continuous'（記録オンの間に書き込む）・null（対象外）
@@ -16,7 +20,7 @@ function family(mode, o = {}) {
   return CONT_MODES.has(mode) ? 'continuous' : null;
 }
 
-// 評価区間の区切り [開始, 区切り…, 終了]（core/range.js の edgesNow と rangeEnd と同じ）
+// 評価区間の区切り [開始, 区切り…, 終了]（core/range.js の edgesNow と rangeEnd の写し．edgesNow と違い小数 4 桁に丸めない．一致は tests/metrics.test.js で確かめる）
 function edgesOf(r) {
   if (!r) return null;
   if (Array.isArray(r.edges)) return r.edges.map(Number);
@@ -211,7 +215,7 @@ function continuous(strokes, opts) {
 }
 
 // ---------- 最終的な値の時系列（連続の方式） ----------
-// 上書きの仕方は core/stroke.js の overwriteTo・restoreAfter，値の引き方は core/series.js の idxAt と同じ
+// 上書きの仕方は core/stroke.js の overwriteTo・restoreAfter，値の引き方は core/series.js の idxAt・valueIn の写し（一致は tests/metrics.test.js で確かめる）
 const TT = 1e-4;
 function idxAt(ps, t) { let lo = 0, hi = ps.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (ps[mid].t <= t + TT) lo = mid; else hi = mid - 1; } return lo; }
 const valueIn = (ps, t) => ps[idxAt(ps, t)].val;
@@ -355,7 +359,7 @@ function analyzeTrial(t, opts) {
       n_click: c.n_click, n_delete: c.n_delete, n_corrections: nRe + c.n_undo + c.n_click + c.n_delete });
     if (!strokes.length) say('記録（strokes）がありません');
     if (strokes.length && !strokes.every(s => typeof s.wall_ms_start === 'number')) say('記録を足す前のログなので，記録の書き始めの実時間は空欄です');
-    const init = meta.mode === 'ranktrace' ? 0 : 5, P = replay(strokes, init, meta.duration || Infinity, opts.keepHead);
+    const init = initOf(meta.mode), P = replay(strokes, init, meta.duration || Infinity, opts.keepHead);
     const steps = ax => P[ax].map(p => [p.t, p.val]);
     seconds = secondsOf(finalEdges, { v: { steps: steps('v'), cover: r.cover.v }, a: { steps: steps('a'), cover: r.cover.a } });
     const hz = (t.csvs || []).find(x => x.suffix === '60hz.csv');
@@ -376,4 +380,4 @@ function analyzeTrial(t, opts) {
   return { row, inputs, recordings, seconds, problems };
 }
 
-module.exports = { analyzeTrial, family, edgesOf, swayOf, replay, meanOver };
+module.exports = { analyzeTrial, family, edgesOf, swayOf, replay, meanOver, idxAt, valueIn, overwriteTo, restoreAfter, CONT_MODES, initOf };

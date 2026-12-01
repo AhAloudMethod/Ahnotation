@@ -197,6 +197,68 @@ const problems = fs.readFileSync(path.join(outDir(exp, 'exp2'), 'problems.txt'),
   check('割り付けの条件名の決まりが core/exp-check.js の conditionFor と同じ', cases.every(([c, t]) => conditionOf(c, t) === conditionFor(c, t)), JSON.stringify(cases.map(([c, t]) => [conditionOf(c, t), conditionFor(c, t)])));
 }
 
+// ---------- metrics-calc.js が持つ core/ の写しが本物と同じ結果を出すか ----------
+// 配る ツール/ には core/ が無いので，評価区間の区切り（core/range.js）と変化点の上書き（core/series.js・core/stroke.js）を写して持つ
+{
+  const vm = require('vm');
+  const C = require('../tools/collect/metrics-calc');
+  const { dummy, loadCore } = require('./_core-vm');
+  const coreFile = f => fs.readFileSync(path.join(__dirname, '..', 'core', f), 'utf8');
+  const S ={ meta: {}, data: { points: {} } };
+  const R = loadCore(['range.js'], { S, video: { currentTime: 0 }, $: () => dummy, clamp: (x, a, b) => Math.min(b, Math.max(a, x)), addLog: () => {}, fps: () => 60 });
+  // core/range.js は区切りを小数 4 桁に丸める（edgesNow）．写しは丸めないので，その分だけ許す
+  const ranges = [{ start: 0, count: 4, bin: 1, target: 4 }, { start: 0.5, count: 3, bin: 2, target: 5.7 }, { start: 1, count: 3, bin: 1.5, target: 3 }, { start: 0.25, count: 5, bin: 0.3333 },
+    { start: 0, count: 2, bin: 1, target: 10 }, { start: 0, count: 3, bin: 1, edges: [0, 0.7, 2.25, 3] }];
+  const edgeCases = ranges.map(r => { S.meta.range = r; S.meta.duration = 20; return [C.edgesOf(r), R.cutEdges()]; });
+  check('評価区間の区切り：metrics-calc の edgesOf が core/range.js の区切り（cutEdges）と同じ（丸めの差の 0.00005 秒まで）',
+    edgeCases.every(([a, b]) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 5e-5 + 1e-12)), JSON.stringify(edgeCases));
+
+  // 変化点：core/series.js の idxAt・valueIn は AH._ に出ている．core/stroke.js の overwriteTo・restoreAfter は出ていないので，関数の本文を切り出して読む
+  const Sr = loadCore(['series.js'], { S, FPS: 60, SNAP: 1e-3, pushUndo: () => {} });
+  const fnText = (src, name) => {
+    const at = src.indexOf(`function ${name}(`);
+    if (at < 0) throw new Error(`core/stroke.js に ${name} がありません`);
+    let depth = 0, i = src.indexOf('{', at);
+    for (; i < src.length; i++) { if (src[i] === '{') depth++; else if (src[i] === '}' && --depth === 0) break; }
+    return src.slice(at, i + 1);
+  };
+  const stroke = coreFile('stroke.js');
+  const sctx = vm.createContext({ S, idxAt: Sr.idxAt, valueIn: Sr.valueIn });
+  vm.runInContext(`${fnText(stroke, 'overwriteTo')}\n${fnText(stroke, 'restoreAfter')}\nthis.ow = overwriteTo; this.ra = restoreAfter;`, sctx);
+  // 乱数（種を固定）で点の列と操作を作り，写しと本物に同じ操作をして比べる
+  let seed = 7;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const q = x => +x.toFixed(4);
+  let same = true, info = '';
+  for (let n = 0; n < 300 && same; n++) {
+    const pts = [{ t: 0, val: 5, init: true }];
+    for (let t = 0, k = Math.floor(rnd() * 6); k > 0; k--) { t = q(t + 0.01 + rnd()); pts.push({ t, val: Math.floor(rnd() * 9) + 1 }); }
+    const copy = pts.map(p => ({ ...p })), real = pts.map(p => ({ ...p }));
+    // 書き込みの終わり t1（1 割は 0：先頭の値を書き換える），始め from（2 割は書き込みの最初のサンプルと同じく t1 の直前）
+    const t1 = rnd() < 0.1 ? 0 : q(rnd() * 4), from = rnd() < 0.2 ? t1 - 1e-6 : q(rnd() * t1), val = Math.floor(rnd() * 9) + 1;
+    // 値を引く時刻：半分は点の直前（丸めのずれを許す幅 TT の内と外）
+    const tIdx = rnd() < 0.5 ? q(rnd() * 5) : pts[Math.floor(rnd() * pts.length)].t - (rnd() < 0.5 ? 0.00005 : 0.0005);
+    const i1 = C.idxAt(copy, tIdx), i2 = Sr.idxAt(real, tIdx), v1 = C.valueIn(copy, tIdx), v2 = Sr.valueIn(real, tIdx);
+    const before = pts.map(p => ({ ...p }));
+    C.overwriteTo(copy, from, t1, val);
+    S.data.points.x = real; sctx.ow('x', from, t1, val);
+    const ow = JSON.stringify(copy) === JSON.stringify(real);
+    const restoreT = q(t1 + 1e-3 + rnd() * 2);
+    C.restoreAfter(copy, before, t1, restoreT);
+    sctx.ra('x', before, t1, restoreT);
+    if (i1 !== i2 || v1 !== v2) { same = false; info = JSON.stringify({ n, tIdx, i1, i2, v1, v2 }); }
+    else if (!ow || JSON.stringify(copy) !== JSON.stringify(real)) { same = false; info = JSON.stringify({ n, pts, from, t1, val, restoreT, copy, real }); }
+  }
+  check('変化点：metrics-calc の idxAt・valueIn・overwriteTo・restoreAfter が core/series.js・core/stroke.js と同じ結果', same, info);
+
+  // 方式の分類と初期値の決め打ちが modes/*.js の定義（model・writeAxes・init・unbounded）と合うか
+  const M = require('./_core-vm').loadModes();
+  const writers = Object.keys(M).filter(id => id !== 'custom' && M[id].model === 'series' && typeof M[id].writeAxes === 'function').sort();
+  check('方式の分類：連続の方式（CONT_MODES）は model が series で writeAxes を持つ方式（custom を除く）', [...C.CONT_MODES].sort().join() === writers.join(), `${[...C.CONT_MODES].sort().join()} / ${writers.join()}`);
+  const inits = [...C.CONT_MODES, 'custom'].map(id => [id, C.initOf(id), M[id].init.v, M[id].init.a, M[id].unbounded === true]);
+  check('方式の分類：初期値（initOf）が定義の init と同じで，0 なのは上下限の無い方式', inits.every(([, x, v, a, ub]) => x === v && x === a && (x === 0) === ub), JSON.stringify(inits));
+}
+
 console.log(r && r.written ? `written ${r.written.length}` : '');
 console.log('errors:', failed ? failed + ' failed' : 'none');
 process.exitCode = failed ? 1 : 0;

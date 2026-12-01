@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
-const { readTrialZip, csvWrite } = require('./lib');
+const { readDataZips, readJson, experimentFile, readSettings, csvWrite } = require('./lib');
 const { adopt } = require('./aggregate');
 const { analyzeTrial } = require('./metrics-calc');
 
@@ -24,11 +24,7 @@ const table = (cols, rows) => csvWrite([cols, ...rows.map(r => cols.map(c => fmt
 
 // ツール/設定.json の metrics と引数を合わせる（引数が優先）
 function options(expDir, cli) {
-  const file = path.join(expDir, 'ツール', '設定.json');
-  let m = {};
-  if (fs.existsSync(file)) {
-    try { m = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')).metrics || {}; } catch (e) { throw new Error(`ツール/設定.json を読めません（${e.message}）`); }
-  }
+  const m = (readSettings(expDir) || {}).metrics || {};
   const o = { ...DEF };
   for (const k of Object.keys(DEF)) {
     const v = cli[k] != null ? cli[k] : m[k];
@@ -49,10 +45,10 @@ function conditionOf(cfg, t) {
 
 // 割り付け（実験フォルダの experiment.json の participants）と照合する
 function checkAssignment(expDir, name, trials) {
-  const file = path.join(expDir, 'experiment.json');
+  const file = experimentFile(expDir);
   if (!fs.existsSync(file)) return ['experiment.json が無いので，割り付けと照合していません'];
   let j;
-  try { j = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch (e) { return [`experiment.json を読めないので，割り付けと照合していません（${e.message}）`]; }
+  try { j = readJson(file); } catch (e) { return [`experiment.json を読めないので，割り付けと照合していません（${e.message}）`]; }
   if (j.name !== name) return [`experiment.json の実験名（${j.name}）がこの実験（${name}）と違うので，割り付けと照合していません`];
   const out = [], P = j.participants || {}, seen = new Map();
   for (const t of trials) {
@@ -73,17 +69,11 @@ function run(expDir, cli = {}) {
   expDir = path.resolve(expDir);
   const opts = options(expDir, cli);
   const dataDir = path.join(expDir, 'データ'), unread = [];
-  const people = fs.existsSync(dataDir) ? fs.readdirSync(dataDir, { withFileTypes: true }).filter(d => d.isDirectory() && d.name !== '全員分' && d.name !== '行動指標').map(d => d.name) : [];
   const byExp = new Map();
-  for (const p of people) {
-    const zdir = path.join(dataDir, p, 'annotator');
-    if (!fs.existsSync(zdir)) continue;
-    for (const f of fs.readdirSync(zdir).filter(n => /\.zip$/i.test(n)).sort()) {
-      const t = readTrialZip(path.join(zdir, f));
-      if (!t) { unread.push(`${f}（実験モードの zip として読めません）`); continue; }
-      const k = t.exp || '名前なし';
-      byExp.set(k, [...(byExp.get(k) || []), t]);
-    }
+  for (const { file, trial: t } of readDataZips(dataDir)) {
+    if (!t) { unread.push(`${file}（実験モードの zip として読めません）`); continue; }
+    const k = t.exp || '名前なし';
+    byExp.set(k, [...(byExp.get(k) || []), t]);
   }
   const written = [], summary = [];
   for (const [name, all] of byExp) {

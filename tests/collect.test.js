@@ -117,6 +117,20 @@ function makeFile(file, size, mtime) {
   check('CSV を書いて読むと戻る', JSON.stringify(csvParse(csvWrite(rows))) === JSON.stringify(rows), JSON.stringify(csvParse(csvWrite(rows))));
   check('CSV は BOM つき・CRLF', csvWrite([['a']]) === '﻿a\r\n');
   check('LF だけの CSV も読む', JSON.stringify(csvParse('a,b\n1,2\n')) === JSON.stringify([['a', 'b'], ['1', '2']]));
+
+  // データ/ の走査：ツールの出力の置き場（全員分・行動指標・一致度・分析）は参加者として読まない（aggregate・metrics・alpha が共通に使う）
+  const dd = path.join(fresh('データの走査'), 'データ');
+  for (const d of ['P02', 'P01', '全員分', '行動指標', '一致度', '分析']) makeTrialZip(path.join(dd, d, 'annotator'), { pid: d, trial: 0 });
+  fs.writeFileSync(path.join(dd, 'P01', 'annotator', 'broken.zip'), 'x');
+  fs.writeFileSync(path.join(dd, 'P01', 'annotator', 'memo.txt'), 'x');
+  fs.mkdirSync(path.join(dd, 'P03'));
+  const dz = lib.readDataZips(dd);
+  check('データ/ の走査：参加者のフォルダの zip だけを名前順に読み，出力の置き場は飛ばす', lib.participantDirs(dd).sort().join() === 'P01,P02,P03'
+    && dz.map(z => `${z.dir}/${z.file}:${z.trial ? z.trial.pid : null}`).sort().join() === 'P01/P01_t01_a_custom.zip:P01,P01/broken.zip:null,P02/P02_t01_a_custom.zip:P02', JSON.stringify(dz.map(z => [z.dir, z.file])));
+  check('データ/ の走査：データ/ が無ければ空', lib.readDataZips(path.join(dd, 'なし')).length === 0);
+  const kt = readTrialZip(path.join(dd, 'P01', 'annotator', 'P01_t01_a_custom.zip'));
+  check('先頭に足す列は KEYS の順で，試行は 1 始まりの文字列', lib.KEYS.join() === 'participant,trial,practice,condition,method,video,redo'
+    && JSON.stringify(Object.keys(lib.keysOf(kt))) === JSON.stringify(lib.KEYS) && lib.keysOf(kt).trial === '1' && lib.keysOf(kt).practice === '0' && lib.keysOf(kt).redo === '0', JSON.stringify(lib.keysOf(kt)));
 }
 
 // ---------- Task 3：planCollect ----------
@@ -741,6 +755,14 @@ function makeFile(file, size, mtime) {
   check('Drive：--auto なら drive が無くても止めずに終わる', r.status === 0 && r.stdout.includes('drive'), r.stdout + r.stderr);
   r = run();
   check('Drive：--auto でなければ drive が無いと止める', r.status === 1, r.stdout + r.stderr);
+  // 設定.json そのものが無くても，--auto なら止めずに終わる（1_結果を集める.bat が集めた後に失敗で終わらない）
+  fs.unlinkSync(path.join(exp, 'ツール', '設定.json'));
+  check('Drive：設定.json が無ければ null', loadDrive(exp) === null);
+  r = run('--auto');
+  check('Drive：--auto なら設定.json が無くても止めずに終わる', r.status === 0 && r.stdout.includes('drive'), r.stdout + r.stderr);
+  r = run();
+  check('Drive：--auto でなければ設定.json が無いと止める', r.status === 1 && r.stdout.includes('drive'), r.stdout + r.stderr);
+  setDrive(undefined);
   if (!findRclone()) console.log('skip Drive：rclone が無いので，あげる検査を飛ばします');
   else {
     setDrive(`uptest:${out.replace(/\\/g, '/')}`);
