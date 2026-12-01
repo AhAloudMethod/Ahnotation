@@ -23,6 +23,7 @@ function makeTrial(exp, o) {
   const ex = { name, participant: pid, trial: o.trial, n_trials: 4, practice: !!o.practice, condition: o.condition || '', start_iso: '2026-11-20T01:00:00.000Z', end_iso: `2026-11-20T01:0${o.trial + 1}:00.000Z` };
   if (o.redo) ex.redo = { n: o.redo };
   const meta = { mode, participant: pid, video_file: o.video || 'v.mp4', duration: o.duration || 4, options: o.options || {}, range: o.range || { start: 0, count: 4, bin: 1, target: 4 }, experiment: ex };
+  if (o.axes) meta.axes = o.axes;
   const files = Object.entries(o.csvs || {}).map(([suf, text]) => ({ name: `${base}_${suf}`, data: text }));
   files.push({ name: `${base}_session.json`, data: JSON.stringify({ meta, data: o.data || { points: {}, strokes: [], cells: { v: [], a: [] } }, log: o.log || [] }) });
   const dir = path.join(exp, 'データ', pid, 'annotator');
@@ -150,6 +151,29 @@ const problems = fs.readFileSync(path.join(outDir(exp, 'exp2'), 'problems.txt'),
   check('やり直した試行は新しい回だけ', tr.length === 1 && tr[0].task_ms === '3000', JSON.stringify(tr));
   const gi = fs.readFileSync(path.join(__dirname, '..', '.gitignore'), 'utf8');
   check('.gitignore で zip と行動指標の出力を除く', /^\/tools\/collect\/\*\.zip$/m.test(gi) && /^データ\/$/m.test(gi), '');
+}
+
+// ---------- 5. 軸の組が VA 以外（PANA・Thayer）：列名が pa・na，energy・tension になる ----------
+{
+  const e5 = fresh('実験D');
+  makeTrial(e5, { trial: 0, axes: 'pana', log: [L(0, 'task_start'), L(1000, 'task_end')],
+    csvs: { 'bins.csv': 'bin,label,t_start,t_end,pa,na,va_valence,va_arousal\r\n0,0:00,0.000,1.000,7,3,,\r\n1,0:01,1.000,2.000,4,,,\r\n2,0:02,2.000,3.000,,,,\r\n3,0:03,3.000,4.000,0,0,,\r\n' } });
+  makeTrial(e5, { trial: 1, axes: 'thayer', log: [L(0, 'task_start'), L(1000, 'task_end')],
+    csvs: { 'bins.csv': 'bin,label,t_start,t_end,energy_from,energy_to,energy_mean,energy_shape,tension_from,tension_to,tension_mean,tension_shape\r\n0,0:00,0.000,1.000,6,6,6.000,const,2,2,2.000,const\r\n1,0:01,1.000,2.000,,,,,,,,\r\n2,0:02,2.000,3.000,,,,,,,,\r\n3,0:03,3.000,4.000,,,,,,,,\r\n' } });
+  makeTrial(e5, { trial: 2, axes: 'pana', log: [L(0, 'task_start'), L(1000, 'task_end')],
+    csvs: { 'bins.csv': 'bin,label,t_start,t_end\r\n0,0:00,0.000,1.000\r\n' } });   // 軸の列が無い
+  // 連続の方式（Thayer）：_60hz.csv の値を記録とずらしておくと食い違いを書く
+  const bad = 'frame,t,energy,tension,va_valence,va_arousal\r\n' + Array.from({ length: 241 }, (_, f) => `${f},${(f / 60).toFixed(4)},${vAt(f / 60) + 1},5,,`).join('\r\n') + '\r\n';
+  makeTrial(e5, { exp: 'kohai', trial: 0, axes: 'thayer', mode: 'darma', log: contLog, data: { points: {}, strokes, cells: { v: [], a: [] } }, csvs: { '60hz.csv': bad } });
+  run(e5, {});
+  const sec = readCsv(path.join(outDir(e5, 'exp2'), 'seconds.csv'));
+  const s1 = sec.filter(x => x.trial === '1'), s2 = sec.filter(x => x.trial === '2');
+  check('PANA：_bins.csv の pa・na の列から 1 秒平均を出す', s1.map(x => x.valence).join(' ') === '7 4  ' && s1.map(x => x.arousal).join(' ') === '3   ', JSON.stringify(s1));
+  check('Thayer：区間内で変化の _bins.csv の energy_mean・tension_mean から 1 秒平均を出す', s2[0] && s2[0].valence === '6' && s2[0].arousal === '2', JSON.stringify(s2));
+  const pd = fs.readFileSync(path.join(outDir(e5, 'exp2'), 'problems.txt'), 'utf8');
+  check('_bins.csv に軸の列が無ければ problems.txt に書く', /t03.*列/.test(pd) && !/t0[12].*列/.test(pd), pd);
+  const pk = fs.readFileSync(path.join(outDir(e5, 'kohai'), 'problems.txt'), 'utf8');
+  check('Thayer：_60hz.csv の energy・tension の列と照合して食い違いを書く', /食い違/.test(pk), pk);
 }
 
 console.log(r && r.written ? `written ${r.written.length}` : '');
