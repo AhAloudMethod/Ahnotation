@@ -308,6 +308,48 @@ const BADFORM = makeFolder('survey_bad', {
       && col('sus_01') === '5' && col('sus_score') === '80' && (await sp.locator('.foot button').count()) === 2, JSON.stringify(rows));
     await sp.close();
   }
+  // ---- NASA-TLX の URL で開く版：URL の値を結果に入れ、<pid>_t<試行2桁>_tlx.csv を保存する
+  const pageUrl = rel => new (require('url').URL)(rel, URL).href;
+  const rateIn = async (pg, v) => { await pg.locator('#t_0_5').waitFor(); for (const [k, x] of Object.entries(v)) await pg.locator(`#t_${ORDER.indexOf(k)}_${x}`).click(); };
+  {
+    const tp = await ctx.newPage(); tp.on('pageerror', e => errs.push(e.message));
+    await tp.goto(pageUrl('tlx/nasatlx-ja.html?pid=P07&trial=3&cond=DARMA&mode=darma&video=a.mp4&name=exp&raw=1'));
+    await rateIn(tp, vals);
+    const [dl] = await Promise.all([tp.waitForEvent('download'), tp.locator('#div_part1 input.next').click()]);
+    const raw = fs.readFileSync(await dl.path(), 'utf8'), rows = csvRows(raw.replace(/^﻿/, ''));
+    const col = c => rows[1][rows[0].indexOf(c)];
+    const saved = await tp.locator('#saved').textContent();
+    check('NASA-TLX（URL で開く版）：URL の値を入れて <pid>_t<試行2桁>_tlx.csv に 1 行で保存する（BOM・LF）',
+      dl.suggestedFilename() === 'P07_t03_tlx.csv' && raw.startsWith('﻿pid,trial,condition,mode,video,name,start_iso,end_iso,mental_rating,') && raw.endsWith('\n') && !raw.includes('\r') && rows.length === 2
+      && col('pid') === 'P07' && col('trial') === '3' && col('condition') === 'DARMA' && col('mode') === 'darma' && col('video') === 'a.mp4' && col('name') === 'exp'
+      && col('mental_rating') === '50' && col('mental_tally') === '' && col('variant') === 'raw' && col('raw_tlx') === '35' && col('overall') === '',
+      raw);
+    check('NASA-TLX（URL で開く版）：保存したファイル名と閉じる案内を出し、もう一度保存できる', saved === '結果を保存しました（P07_t03_tlx.csv）。この画面を閉じて、アノテーションツールの画面に戻ってください。'
+      && (await tp.locator('input[value="結果をもう一度保存する"]').count()) === 1, saved);
+    await tp.goto(pageUrl('tlx/nasatlx-ja.html?raw=1'));
+    await rateIn(tp, vals);
+    const [dl2] = await Promise.all([tp.waitForEvent('download'), tp.locator('#div_part1 input.next').click()]);
+    check('NASA-TLX（URL で開く版）：参加者も試行も無ければ noid_tlx.csv', dl2.suggestedFilename() === 'noid_tlx.csv', dl2.suggestedFilename());
+    await tp.close();
+  }
+  // ---- アノテーションツールが開いたタブ（window.opener がある）なら、保存の 2 秒後に閉じる
+  for (const kind of ['tlx', 'sus']) {
+    const op = await ctx.newPage();
+    const rel = kind === 'tlx' ? 'tlx/nasatlx-ja.html?pid=P08&trial=12&raw=1' : 'sus/sus-ja.html?pid=P08&trial=12';
+    await op.goto(pageUrl(kind === 'tlx' ? 'tlx/nasatlx-ja.html' : 'sus/sus-ja.html'));
+    const [tp] = await Promise.all([ctx.waitForEvent('page'), op.evaluate(u => { window.open(u); }, pageUrl(rel))]);
+    tp.on('pageerror', e => errs.push(e.message));
+    await tp.waitForLoadState();
+    if (kind === 'tlx') await rateIn(tp, vals);
+    else for (const [k, r] of (await tp.locator('tbody tr').all()).entries()) await r.locator('td.v button').nth(SUSV[k] - 1).click();
+    const closed = tp.waitForEvent('close', { timeout: 6000 }).then(() => Date.now(), () => null);
+    const [dl] = await Promise.all([tp.waitForEvent('download'), tp.locator(kind === 'tlx' ? '#div_part1 input.next' : '#send').click()]);
+    const t0 = Date.now(), msg = await tp.locator(kind === 'tlx' ? '#saved' : '#msg').textContent(), t1 = await closed;
+    const want = kind === 'tlx' ? '結果を保存しました（P08_t12_tlx.csv）。まもなくアノテーションツールの画面に戻ります。' : '結果を保存しました（P08_t12_sus.csv）．まもなくアノテーションツールの画面に戻ります．';
+    check(`${kind === 'tlx' ? 'NASA-TLX' : 'SUS'}：開いたタブなら「まもなく戻ります」と出し、保存の 2 秒後に閉じる`, dl.suggestedFilename() === `P08_t12_${kind}.csv` && msg === want && t1 != null && t1 - t0 >= 1500, `${msg} ${t1 && t1 - t0}`);
+    await op.close();
+  }
+
   check('SUS スコア：未回答は 3 とする（rev1 の算出法）', await p.evaluate(() => AH._.survey.susScore({ sus_01: 5 })[0][1] === 55));
 
   check('ページのエラーが無い', !errs.length, errs.join(' / '));
