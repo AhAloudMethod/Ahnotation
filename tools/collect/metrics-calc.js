@@ -16,7 +16,7 @@ function family(mode, o = {}) {
   return CONT_MODES.has(mode) ? 'continuous' : null;
 }
 
-// 評価区間の区切り [開始, 区切り…, 終了]（core/range.js の edgesNow と rangeEnd と同じ）
+// 評価区間の区切り [開始, 区切り…, 終了]（core/range.js の edgesNow と rangeEnd の写し．edgesNow と違い小数 4 桁に丸めない．一致は tests/metrics.test.js で確かめる）
 function edgesOf(r) {
   if (!r) return null;
   if (Array.isArray(r.edges)) return r.edges.map(Number);
@@ -211,7 +211,7 @@ function continuous(strokes, opts) {
 }
 
 // ---------- 最終的な値の時系列（連続の方式） ----------
-// 上書きの仕方は core/stroke.js の overwriteTo・restoreAfter，値の引き方は core/series.js の idxAt と同じ
+// 上書きの仕方は core/stroke.js の overwriteTo・restoreAfter，値の引き方は core/series.js の idxAt・valueIn の写し（一致は tests/metrics.test.js で確かめる）
 const TT = 1e-4;
 function idxAt(ps, t) { let lo = 0, hi = ps.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (ps[mid].t <= t + TT) lo = mid; else hi = mid - 1; } return lo; }
 const valueIn = (ps, t) => ps[idxAt(ps, t)].val;
@@ -376,4 +376,4 @@ function analyzeTrial(t, opts) {
   return { row, inputs, recordings, seconds, problems };
 }
 
-module.exports = { analyzeTrial, family, edgesOf, swayOf, replay, meanOver };
+module.exports = { analyzeTrial, family, edgesOf, swayOf, replay, meanOver, idxAt, valueIn, overwriteTo, restoreAfter, CONT_MODES };
