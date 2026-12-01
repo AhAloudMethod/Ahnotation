@@ -94,6 +94,33 @@
     for (let k = 1.5; k <= 8.5; k++) { g.moveTo(x - w / 2, Y(k)); g.lineTo(x + w / 2, Y(k)); }
     g.stroke(); g.restore();
   }
+  // 縦のスライダー（FullThrottle のレバー・カスタムのスライダー）。CARMA は余白もつまみも違うので使わない。
+  // 溝は上端 34 から下端（高さ − 40）まで、2 本なら幅の 0.28・0.72 に、1 本なら中央に置く
+  const BAR_TOP = 34, BAR_FOOT = 40;
+  const barRange = H => [BAR_TOP, H - BAR_FOOT];
+  const barX = (w, i, n = 2) => (n === 1 ? w / 2 : w * (i ? 0.72 : 0.28));
+  // 押した高さ（e.clientY）を溝の下端 0 〜上端 1 の割合にする（溝の外は 0〜1 の外）
+  const barFrac = (c, e) => { const r = c.getBoundingClientRect(), [y0, y1] = barRange(r.height); return 1 - (e.clientY - r.top - y0) / (y1 - y0); };
+  // 1 本を描く。o：name（上の名前）・keys（下の操作の札）・ends（両端のラベルと区切りの線を出すか）・hi・lo・Y（値→座標）・
+  // fill（中立 5 から今の値まで溝を色で塗る）・ticks（1〜9 の目盛り）・val（null ならつまみを出さない）・col（つまみの色）・digits（数値の桁。null なら数値を出さない）・side（数値を左 -1・右 1 に出す）
+  function drawBar(g, H, x, o) {
+    const [y0, y1] = barRange(H), Y = o.Y;
+    g.fillStyle = AH.css('--muted'); g.font = '12px system-ui, sans-serif'; g.textAlign = 'center';
+    g.fillText(o.name, x, 14); if (o.keys) g.fillText(o.keys, x, H - 8);
+    g.font = '10px system-ui, sans-serif';
+    if (o.ends) { g.fillText(o.hi, x, 28); g.fillText(o.lo, x, H - 24); gridBar(g, x, Y); }
+    g.strokeStyle = AH.css('--line'); g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
+    if (o.fill && o.val != null) { g.strokeStyle = o.col; g.beginPath(); g.moveTo(x, Y(5)); g.lineTo(x, Y(o.val)); g.stroke(); }
+    g.lineCap = 'butt';
+    if (o.ticks) { g.strokeStyle = AH.css('--line'); g.lineWidth = 1; for (let k = 1; k <= 9; k++) { g.beginPath(); g.moveTo(x - 16, Y(k)); g.lineTo(x - 9, Y(k)); g.stroke(); } }
+    if (o.val == null) return;
+    g.fillStyle = AH.isWriting() ? AH.css('--pen') : o.col; g.fillRect(x - 22, Y(o.val) - 5, 44, 10);
+    if (o.digits != null) { g.fillStyle = AH.css('--ink'); g.font = '600 14px system-ui, sans-serif'; g.fillText((+o.val).toFixed(o.digits), x + o.side * 50, Y(o.val) + 5); }
+  }
+  // 押し続けて値を動かすときの速さ（1秒あたり。FullThrottle・CARMA・カスタムのキー）
+  const HOLD_RATE = 4;
+  // ホイールの 1 刻みで動かす量（RankTrace・カスタムの相対尺度）：deltaY 100 で 0.5、大きく回しても 1.5 まで
+  const wheelStep = e => -Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100) * 0.5;
   // 9×9 グリッド（Affect Grid・カスタムのグリッド）の入力の手応え：マウスが乗っているマスの枠、押したマスが一瞬明るくなる、
   // 縦横の数字 1〜9（下＝快度、左＝覚醒度。今の値の数字は色付きの太字）。光るのは options.flash＝false（experiment.json）で消せる。
   // pad はグリッドの外周（関数）。マスと線を描いた後に draw を呼ぶ
@@ -578,7 +605,7 @@
   }
 
   AH.ui = {
-    opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindHold, planeCanvas, drawSquareFrame, gridCircle, gridBar, gridFx, trail,
+    opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindHold, planeCanvas, drawSquareFrame, gridCircle, gridBar, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
     secStrip, lockNote, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, dead, stick, sliders, passSelector, rankPad,
   };
 })();

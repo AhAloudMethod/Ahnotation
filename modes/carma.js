@@ -1,9 +1,9 @@
 // ---- CARMA（1次元スライダー） ----
 (() => {
   const { video } = AH;
-  const { opts, follower, h, heldRate, sliders, passSelector, gridBar } = AH.ui;
+  const { opts, follower, h, heldRate, sliders, passSelector, gridBar, HOLD_RATE } = AH.ui;
   const follow = follower();
-  let c, g; let ctrl = 5, drag = false; const RATE = 4;
+  let c, g; let ctrl = 5, drag = false;
   const k = heldRate(['ArrowUp'], ['ArrowDown']);
   const sl = sliders();   // 評価している軸の回に1本目を使う（位置がそのまま値）
   const ax = () => opts().axis || 'v';
@@ -23,7 +23,7 @@
     resize() { g = AH.fitCanvas(c); },
     tick(dt) {
       if (follow() && !drag) { ctrl = AH.valueAt(ax(), video.currentTime); sl.release(); }   // 追従に戻ったらスライダーを手放す
-      if (k.any()) { follow.touch(); sl.release(); ctrl = AH.r2(AH.clamp(ctrl + k.dir() * RATE * dt, 1, 9)); }   // キーが優先
+      if (k.any()) { follow.touch(); sl.release(); ctrl = AH.r2(AH.clamp(ctrl + k.dir() * HOLD_RATE * dt, 1, 9)); }   // キーが優先
       const s = drag ? null : sl.get(0);
       if (s != null) { ctrl = s; follow.touch(); }
     },

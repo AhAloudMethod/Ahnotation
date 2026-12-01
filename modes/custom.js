@@ -1,7 +1,7 @@
 // カスタム：設計軸を自由に組み合わせる（先行研究にない組み合わせも作れる）
 (() => {
   const { S, pen, video } = AH;
-  const { opts, live, follower, h, stored, nowRow, armHint, squareVal, circleVal, drawSquareFrame, gridCircle, gridBar, gridFx, trail, secStrip, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
+  const { opts, live, follower, h, stored, nowRow, armHint, squareVal, circleVal, drawSquareFrame, gridCircle, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail, secStrip, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
   const o = () => opts();
   const follow = follower();
   // インタフェース（rep）。grid・sam・buttons は1〜9の整数だけ、rank8 は変化の方向（相対イベント）
@@ -124,7 +124,6 @@
     if (other()) r[other()] = 5;
     return r;
   }
-  const RATE = 4;
   const kW = heldRate(['KeyW'], ['KeyS']), kUD = heldRate(['ArrowUp'], ['ArrowDown']), kAD = heldRate(['KeyD'], ['KeyA']);
   let ctrl = { v: 5, a: 5 }, dragAxis = null, sliderDrag = null, armDrag = null, lastAxis = 'v';
   // ゲームパッド：平面・円はジョイスティック（位置＝値）、スライダー（絶対・連続）はスライダーの機器（1本目＝横軸、2本目＝縦軸。1軸のときは1本目）
@@ -224,10 +223,9 @@
     return v;
   }
   function sliderVal(e) {
-    const r = c.getBoundingClientRect(), y0 = 34, y1 = r.height - 40;
+    const r = c.getBoundingClientRect();
     const ax = act().length === 1 ? act()[0] : (e.clientX - r.left < r.width / 2 ? 'v' : 'a');
-    const f = 1 - (e.clientY - r.top - y0) / (y1 - y0);
-    return { ax, val: AH.clamp(q(1 + f * 8), 1, 9) };
+    return { ax, val: AH.clamp(q(1 + barFrac(c, e) * 8), 1, 9) };
   }
   function bindCanvas() {
     c.addEventListener('pointerdown', e => {
@@ -263,29 +261,22 @@
       e.preventDefault();
       const r = c.getBoundingClientRect(), ax = act().length === 1 ? act()[0] : (e.clientX - r.left < r.width / 2 ? 'v' : 'a');
       follow.touch();
-      ctrl[ax] = AH.r2(ctrl[ax] - Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100) * 0.5);
+      ctrl[ax] = AH.r2(ctrl[ax] + wheelStep(e));
     }, { passive: false });
   }
 
   function drawSliders(t, cv) {
     const w = c.clientWidth, H = c.clientHeight; g.clearRect(0, 0, w, H);
-    const y0 = 34, y1 = H - 40;
+    const [y0, y1] = barRange(H);
     for (const [i, ax] of [[0, 'v'], [1, 'a']]) {
-      const { name, hi, lo } = AH.ax(ax);
-      const on = act().includes(ax), x = act().length === 1 ? (on ? w / 2 : -999) : w * (i ? 0.72 : 0.28);
-      if (x < 0) continue;
+      if (!act().includes(ax)) continue;
+      const { name, hi, lo } = AH.ax(ax), x = barX(w, i, act().length);
       let lo_ = 1, hi_ = 9;
       if (rel()) { const vs = [...S.data.points[ax].map(p => p.val), cv[ax] ?? 5]; lo_ = Math.min(...vs) - 1; hi_ = Math.max(...vs) + 1; }
-      const Y = v => y1 - (v - lo_) / (hi_ - lo_) * (y1 - y0), col = AH.css(ax === 'v' ? '--axv' : '--axa');
-      g.fillStyle = AH.css('--muted'); g.font = '12px system-ui, sans-serif'; g.textAlign = 'center';
-      g.fillText(name + (rel() ? '（相対）' : ''), x, 14); g.font = '10px system-ui, sans-serif';
-      if (!rel()) { g.fillText(hi, x, 28); g.fillText(lo, x, H - 24); }
-      g.strokeStyle = AH.css('--line'); g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke(); g.lineCap = 'butt';
-      if (!rel()) gridBar(g, x, Y);
-      if (!rel()) { g.lineWidth = 1; for (let k = 1; k <= 9; k++) { g.beginPath(); g.moveTo(x - 16, Y(k)); g.lineTo(x - 9, Y(k)); g.stroke(); } }
-      if (cv[ax] == null) continue;
-      g.fillStyle = AH.isWriting() ? AH.css('--pen') : col; g.fillRect(x - 22, Y(cv[ax]) - 5, 44, 10);
-      if (!rel()) { g.fillStyle = AH.css('--ink'); g.font = '600 14px system-ui, sans-serif'; g.fillText((+cv[ax]).toFixed(o().values === 'int' ? 0 : 2), x + (i ? 50 : -50), Y(cv[ax]) + 5); }
+      const Y = v => y1 - (v - lo_) / (hi_ - lo_) * (y1 - y0);
+      // 相対尺度は両端のラベル・区切りの線・目盛り・数値を出さない
+      drawBar(g, H, x, { name: name + (rel() ? '（相対）' : ''), ends: !rel(), hi, lo, Y, ticks: !rel(), val: cv[ax], col: AH.css(ax === 'v' ? '--axv' : '--axa'),
+        digits: rel() ? null : o().values === 'int' ? 0 : 2, side: i ? 1 : -1 });
     }
     g.textAlign = 'left';
   }
@@ -406,7 +397,7 @@
       if (inp === 'keyboard') {
         const dv = sls ? kW.dir() : kAD.dir(), da = sls ? kUD.dir() : kW.dir();
         if (dv) sl.release(slIdx('v')); if (da) sl.release(slIdx('a'));   // キーを押したらキーが優先
-        ctrl.v = AH.r2(clampV(ctrl.v + dv * RATE * dt)); ctrl.a = AH.r2(clampV(ctrl.a + da * RATE * dt));
+        ctrl.v = AH.r2(clampV(ctrl.v + dv * HOLD_RATE * dt)); ctrl.a = AH.r2(clampV(ctrl.a + da * HOLD_RATE * dt));
       }
       if (slDev()) for (const ax of act()) { const x = armDrag === ax ? null : sl.get(slIdx(ax)); if (x != null) ctrl[ax] = x; }   // スライダーを動かしたら、その位置がそのまま値
       if (ctrl.v !== before.v || ctrl.a !== before.a || (slDev() && sl.owned())) follow.touch();
