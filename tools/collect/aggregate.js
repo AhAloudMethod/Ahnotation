@@ -15,7 +15,11 @@ const later = (a, b) => {
   return b.name.length < a.name.length ? b : a;
 };
 
-// 参加者ごとの zip から，試行ごとに採用する 1 つを選ぶ．除いたもの（途中終了・やり直し前・重複）は skipped へ
+// 参加者ごとの zip から，試行ごとに採用する 1 つを選ぶ．除いたもの（途中終了・やり直し前・重複）は skipped へ．
+// 試行の zip を採る規則は目的ごとに 3 か所にあり，わざと違う：
+//   ここ（表にまとめる・行動指標・一致度）：分析に使うので途中で抜けた _partial は採らない．同じ回の重複は名前の短い元のファイルを採る
+//   collect.js の planCollect：録画に名前を付けるため，完了したものが無い試行は _partial も採る（録画を _本番_partial と名付ける）
+//   core/experiment.js の lastZip：ブラウザに残した zip から，試行をやり直す元を選ぶ（完了したものの最も新しい保存時刻）
 function adopt(trials, skipped) {
   const byTrial = new Map();
   for (const t of trials) {

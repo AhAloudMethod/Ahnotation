@@ -170,7 +170,11 @@ function planCollect(expDir, cfg) {
     for (const t of p.zips) moves.push({ src: t.file, dst: dst('annotator', t.name), kind: 'zip', role: 'annotator', zip: '' });
     for (const x of pages) if (x.pid === p.pid) moves.push({ src: x.file, dst: dst(x.kind, path.basename(x.file)), kind: x.kind, role: PAGE_LABEL[x.kind], zip: '' });
 
-    // 試行ごとに採る zip：完了したもののうち最後のやり直し．完了したものが無ければ _partial のうち最後のやり直し
+    // 試行ごとに採る zip：完了したもののうち最後のやり直し．完了したものが無ければ _partial のうち最後のやり直し．
+    // 採った zip の録画に本番・基準音声の名前を付ける（採らなかった zip だけが参照する録画は その他/ へ）．
+    // 途中で抜けた試行の録画にも名前を付けるため，表にまとめるときの aggregate.js の adopt（_partial は採らない）とは違う．
+    // 同じ回の重複（「 (1)」付き）は zips を元の名前が先に来るよう並べてあるので，先の元のファイルが残る．
+    // ブラウザで試行をやり直す元を選ぶ core/experiment.js の lastZip もまた別の規則（完了したものの最も新しい保存時刻）
     const byTrial = new Map();
     for (const t of p.zips) { if (!byTrial.has(t.trial)) byTrial.set(t.trial, []); byTrial.get(t.trial).push(t); }
     const adopted = [];
