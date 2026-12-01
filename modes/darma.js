@@ -20,7 +20,7 @@
       g.strokeStyle = AH.isWriting() ? AH.css('--pen') : AH.css('--ink'); g.lineWidth = 2;               // 入力中の位置
       g.beginPath(); g.arc(q.X(ctrl.v), q.Y(ctrl.a), 9, 0, 7); g.stroke();
       stat.textContent = j ? `ジョイスティック：${j.id}（● 記録値　○ スティック）` : 'ゲームパッド未接続：何かボタンを押すと認識されます';
-      now(AH.S.armed || stk.active() || AH.pen.down || !AH.hasVideo() ? ctrl : st);
+      now(stk.shown(t));   // 数値も ○ と同じく、記録オン・スティック・押している間・練習中・聴いてから入力の予覧は今の入力、それ以外は記録済みの値
     },
   });
 })();

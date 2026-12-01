@@ -117,6 +117,17 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)';
     await p.close();
   }
 
+  // ---- DARMA（マウス）：止まっている間にマウスで決めた値（予覧）を、平面の ○ と同じく数値にも映す
+  {
+    const p = await open('darma');
+    await playToPause(p);
+    const b = await p.locator('canvas.plane').boundingBox();
+    await p.mouse.click(b.x + b.width * 0.75, b.y + b.height * 0.25); await p.waitForTimeout(150);
+    const shown = await nowTxt(p), v = await pts(p, 'v');
+    check('DARMA：止まっている間のマウスの値を数値にも映し、書き込まない', shown !== '5.00/5.00' && +shown.split('/')[0] > 6 && v.length === 1, shown + ' ' + JSON.stringify(v));
+    await p.close();
+  }
+
   // 区間 n の終わりで止まるのを待つ
   const pausedIn = (p, n) => p.waitForFunction(n => AH.video.paused && AH.curSec() === n && AH.video.currentTime > n + 0.9, n, { timeout: 5000 }).then(() => p.waitForTimeout(80)).then(() => true).catch(() => false);
 

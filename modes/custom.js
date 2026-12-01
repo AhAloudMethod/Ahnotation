@@ -1,7 +1,7 @@
 // カスタム：設計軸を自由に組み合わせる（先行研究にない組み合わせも作れる）
 (() => {
   const { S, pen, video } = AH;
-  const { opts, live, follower, h, stored, nowRow, armHint, squareVal, circleVal, drawSquareFrame, drawCircleFrame, posColor, ringOf, showRing, drawTrailLine, GRID_PAD, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail, secStrip, placeNow, nineRow, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
+  const { opts, live, follower, h, stored, shown, nowRow, armHint, squareVal, circleVal, drawSquareFrame, drawCircleFrame, posColor, ringOf, showRing, drawTrailLine, GRID_PAD, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail, secStrip, placeNow, nineRow, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
   const o = () => opts();
   const follow = follower();
   // インタフェース（rep）。grid・sam・buttons は1〜9の整数だけ、rank8 は変化の方向（相対イベント）
@@ -160,8 +160,7 @@
     }
     if (joyMode()) return stk().shown(t);
     if (writeMode() === 'armed') return { ...ctrl };
-    if (pen.down || AH.listenLive()) return { v: pen.v, a: pen.a };
-    return stored(t);
+    return shown(t);
   }
   function apply(patch) {
     AH.setArmed(false); AH.endStroke('option');

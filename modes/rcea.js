@@ -1,7 +1,7 @@
 // ---- RCEA（円形の仮想ジョイスティック・象限色・画面枠の色）。ジョイスティックは動画の外（ツールの列）に置く ----
 (() => {
   const { pen } = AH;
-  const { opts, h, stored, nowRow, toggle, circleVal, bindHold, stick, drawCircleFrame, ringOf, showRing } = AH.ui;
+  const { opts, h, stored, shown, nowRow, toggle, circleVal, bindHold, stick, drawCircleFrame, ringOf, showRing } = AH.ui;
   let pad, g, now; const PAD = 22;   // 円の外に軸のラベルを書く余白
   const stk = stick(true);   // ジョイスティック（円の外は円周に吸着）
   const spring = () => !!opts().spring;
@@ -21,7 +21,7 @@
     resize() { g = AH.fitCanvas(pad); },
     update(t) {
       if (!g) return;
-      const cur = stk.on() ? stk.shown(t) : pen.down || (AH.listenLive() && !spring()) ? { v: pen.v, a: pen.a } : (spring() && !AH.reviewing() ? { v: 5, a: 5 } : stored(t));
+      const cur = stk.on() ? stk.shown(t) : spring() && !pen.down ? (AH.reviewing() ? stored(t) : { v: 5, a: 5 }) : shown(t);   // 離すと中心へ：押していなければ中心（視聴では記録済みの値）
       const { R, cx, cy } = drawCircleFrame(g, pad.clientWidth, PAD, { under: ({ R, cx, cy }) => {   // 象限の色
         const qs = [['hh', -Math.PI / 2, 0], ['hl', Math.PI, 1.5 * Math.PI], ['ll', Math.PI / 2, Math.PI], ['lh', 0, Math.PI / 2]];
         for (const [k, a0, a1] of qs) {
