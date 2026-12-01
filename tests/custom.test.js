@@ -229,6 +229,16 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.close();
   }
 
+  // ---- 4d. スライダー×相対はゲームパッドを選べない（動く入力が無い） ----
+  {
+    const p = await open('custom');
+    await pick(p, 'インタフェース', 'sliders'); await pick(p, '入力', 'gamepad'); await pick(p, '尺度', 'rel');
+    const r = await p.evaluate(() => ({ input: AH.S.meta.options.input, opts: [...document.querySelector('select[aria-label=入力]').options].map(x => x.value) }));
+    const n = await p.evaluate(() => { AH.S.meta.options.input = 'gamepad'; AH.remount(); return AH.S.meta.options.input; });
+    check('スライダー×相対：ゲームパッドはマウスに戻し、選択肢に出さない（保存した設定から読んでも）', r.input === 'mouse' && !r.opts.includes('gamepad') && n === 'mouse', JSON.stringify({ r, n }));
+    await p.close();
+  }
+
   // ---- 5. 変化ボタン ----
   {
     const p = await open('change');

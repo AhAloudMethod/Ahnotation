@@ -33,6 +33,7 @@
     const n = { ...DEF, ...x };
     if ((nine(n.rep) || n.time === 'disc') && n.input === 'gamepad') n.input = 'mouse';
     if (!(n.rep === 'sliders' && n.time === 'cont')) n.scale = 'abs';
+    if (n.scale === 'rel' && n.input === 'gamepad') n.input = 'mouse';   // 相対尺度はホイールかキーで動かす（ゲームパッドの入力は無い）
     if (n.rep === 'rank8') Object.assign(n, { time: 'cont', input: n.input === 'gamepad' ? 'mouse' : n.input, face: false, trail: false, color: false, border: false });
     if (n.rep === 'excel') Object.assign(n, { time: 'disc', input: 'keyboard', face: false, trail: false, color: false, border: false, autoNext: false });
     else n.cuts = 'fixed';
@@ -197,7 +198,7 @@
     if (!nine(o().rep) && !rank() && !rel()) sel('値', 'values', [['real', '小数（1〜9）'], ['int', '整数（1〜9）']]);
     if (xl()) sel('区間内で変化', 'curve', [['off', '使わない'], ['on', '使う']]);
     if (curve()) sel('入れ方', 'curveInput', [['both', '描く・テンプレート'], ['draw', '描くだけ'], ['template', 'テンプレートだけ']]);
-    const inputs = rank() ? [['mouse', 'マウス'], ['keyboard', 'テンキー']] : nine(o().rep) || o().time === 'disc' ? [['mouse', 'マウス'], ['keyboard', 'キーボード（数字）']] : [['mouse', 'マウス'], ['keyboard', 'キーボード'], ['gamepad', 'ゲームパッド']];
+    const inputs = rank() ? [['mouse', 'マウス'], ['keyboard', 'テンキー']] : nine(o().rep) || o().time === 'disc' ? [['mouse', 'マウス'], ['keyboard', 'キーボード（数字）']] : [['mouse', 'マウス'], ['keyboard', 'キーボード'], ...(rel() ? [] : [['gamepad', 'ゲームパッド']])];
     if (!xl()) sel('入力', 'input', inputs);
     sel('次元', 'dims', [['both', '2軸同時'], ['v', AH.ax('v').name + 'のみ'], ['a', AH.ax('a').name + 'のみ']]);
     if (o().rep === 'sliders' && o().time === 'cont') sel('尺度', 'scale', [['abs', '絶対（1〜9）'], ['rel', '相対（上下限なし）']]);
