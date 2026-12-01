@@ -1,7 +1,7 @@
 // ---- CARMA（1次元スライダー） ----
 (() => {
   const { video } = AH;
-  const { opts, follower, h, heldRate, sliders, passSelector, gridBar, HOLD_RATE } = AH.ui;
+  const { opts, follower, h, bindDrag, heldRate, sliders, passSelector, gridBar, HOLD_RATE } = AH.ui;
   const follow = follower();
   let c, g; let ctrl = 5, drag = false;
   const k = heldRate(['ArrowUp'], ['ArrowDown']);
@@ -16,9 +16,7 @@
     mount({ panel }) {
       const box = h('div', { class: 'planeBox' }); passSelector(box);
       c = h('canvas', { class: 'bars', 'aria-label': 'CARMA スライダー' }); box.appendChild(c); panel.appendChild(box);
-      c.addEventListener('pointerdown', e => { drag = true; follow.touch(); sl.release(); c.setPointerCapture(e.pointerId); setFromY(e); });
-      c.addEventListener('pointermove', e => { if (drag) setFromY(e); });
-      c.addEventListener('pointerup', () => { drag = false; });
+      bindDrag(c, e => { drag = true; follow.touch(); sl.release(); setFromY(e); }, e => { if (drag) setFromY(e); }, () => { drag = false; });   // 取り消されたとき（pointercancel）も離す
     },
     resize() { g = AH.fitCanvas(c); },
     tick(dt) {

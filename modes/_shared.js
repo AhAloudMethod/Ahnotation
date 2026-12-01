@@ -63,11 +63,16 @@
     const d = Math.hypot(dx, dy); if (d > 1) { dx /= d; dy /= d; }
     return { v: AH.r2(5 + dx * 4), a: AH.r2(5 + dy * 4) };
   }
+  // 押している間の操作：down(e) で押し始め（ポインタを捕まえる）、move(e) で動かし、up() は離したときと取り消されたとき（pointercancel）
+  function bindDrag(c, down, move, up) {
+    c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); down(e); });
+    c.addEventListener('pointermove', move);
+    c.addEventListener('pointerup', () => up());
+    c.addEventListener('pointercancel', () => up());
+  }
+  // 押している間だけ書き込む（pen）。toVal(e) は押した位置の値
   function bindHold(c, toVal) {
-    c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); AH.penDown(toVal(e)); });
-    c.addEventListener('pointermove', e => AH.penMove(toVal(e)));
-    c.addEventListener('pointerup', () => AH.penUp());
-    c.addEventListener('pointercancel', () => AH.penUp());
+    bindDrag(c, e => AH.penDown(toVal(e)), e => AH.penMove(toVal(e)), () => AH.penUp());
   }
   function planeCanvas(parent, aria) {
     const box = h('div', { class: 'planeBox' }), c = h('canvas', { class: 'plane', 'aria-label': aria });
@@ -681,7 +686,7 @@
   }
 
   AH.ui = {
-    opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindHold, planeCanvas, drawSquareFrame, circleGeom, drawCircleFrame, strength, posColor, ringOf, showRing, drawTrailLine, gridCircle, gridBar, GRID_PAD, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
+    opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindDrag, bindHold, planeCanvas, drawSquareFrame, circleGeom, drawCircleFrame, strength, posColor, ringOf, showRing, drawTrailLine, gridCircle, gridBar, GRID_PAD, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
     secStrip, lockNote, placeNow, nineRow, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, dead, stick, sliders, passSelector, flashHit, recentEvents, rankPad,
   };
 })();
