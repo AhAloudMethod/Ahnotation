@@ -7,6 +7,7 @@ const path = require('path');
 const { URL, VID, BROWSER, out } = require('./_env');
 const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
 const E = require('../core/exp-check.js');
+const { modeList } = require('../tools/exp-check.js');
 
 function makeFolder(name, files, videos) {
   const dir = out(name);
@@ -37,7 +38,7 @@ function readZip(buf) {
 
 (async () => {
   // ---- exp-check
-  const env = { modes: ['carma', 'ranktrace', 'emujoy'], axes: ['va'], has: () => true };
+  const env = { modes: modeList(), axes: ['va'], has: () => true };   // 方式の性質（passes）は Node ではソースから読む
   const run = opts => E.check({ name: 'x', participants: { P01: [{ mode: opts.mode || 'carma', video: 'a.mp4', options: opts.options }] } }, env);
   const ok = run({ options: { passes: ['v', 'a'] } }), bad1 = run({ mode: 'emujoy', options: { passes: ['v', 'a'] } }), bad2 = run({ options: { passes: ['v', 'v'] } }), bad3 = run({ options: { passes: 'va' } }), w = run({ options: { passes: ['a', 'v'], axis: 'v' } });
   check('exp-check：CARMA の passes ["v","a"] は誤りにしない', !ok.errors.length, JSON.stringify(ok.errors));
@@ -48,6 +49,14 @@ function readZip(buf) {
   // ---- 実験モード
   const b = await chromium.launch({ executablePath: BROWSER, headless: true });
   const errs = [];
+  // 方式の性質：Node でソースから読んだもの（tools/exp-check.js）と、ブラウザで登録した定義から引いたもの（core/exp-check.js の modeTraits）が同じ
+  {
+    const pg = await b.newPage(); await pg.goto(URL);
+    const web = await pg.evaluate(() => Object.values(AH._.modes).map(AH._.expCheck.modeTraits));
+    const node = modeList().map(({ id, passes, cells }) => ({ id, passes, cells }));
+    check('方式の性質（passes・cells）が Node とブラウザで同じ', JSON.stringify(web) === JSON.stringify(node) && node.filter(m => m.passes).length === 2 && node.filter(m => m.cells).length === 5, JSON.stringify({ web, node }));
+    await pg.close();
+  }
   const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 860 } });
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
   const dialogs = []; p.on('dialog', d => { dialogs.push(d.message()); d.accept(); });

@@ -28,12 +28,18 @@
     { key: 'voice', label: '「音声入力」ボタンを出す', type: 'check', def: false, exp: true, adv: true },
   ];
   const DEF = Object.fromEntries(SETTINGS.map(s => [s.key, s.def]));
-  // options.passes（1 試行の中で軸を 1 つずつ評価する回）が使える方式．実験モード（core/experiment.js）が回を進める
-  const PASS_MODES = ['carma', 'ranktrace'];
   // 画面の中で出す同梱のアンケート（core/survey.js の BUILTIN と同じ名前）
   const SURVEY_BUILTINS = ['nasa-tlx', 'raw-tlx', 'sus'];
   const VIDEO_KEYS = ['start', 'end', 'bin', 'label', 'edges', 'duration', 'ref', 'refVideo', 'novoice', 'labelZero'];   // labelZero：列の表記が 0 になる時刻（秒。ゲームのタイマーに合わせる）。ref：基準音声の時刻（秒。無ければ最初の声）。refVideo：基準音声の動画（フォルダからの相対パス。ref はこの動画の秒）。novoice：発声なしの区間 [[始め, 終わり（秒）], …]（PANAS。事前に印が付き、参加者は変えられない）
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+
+  // 方式の定義から検査に使う性質を引く。ブラウザは登録した定義から作り（core/experiment.js）、Node は tools/exp-check.js がソースから同じものを読む
+  //  - passes：options.passes（1 試行の中で軸を 1 つずつ評価する回）が使える＝定義の options に axis（評価する軸）がある（CARMA・RankTrace）。実験モード（core/experiment.js）が回を進める
+  //  - cells：区間ごとに値を入れうる（setup.json の novoice が効く）＝model が 'table'、または設定で model が変わる（カスタム。区間ごとにするかは設計しだい）
+  function modeTraits(def) {
+    const d = Object.getOwnPropertyDescriptor(def, 'model');
+    return { id: def.id, passes: isObj(def.options) && 'axis' in def.options, cells: !!(d && d.get) || def.model === 'table' };
+  }
 
   // experiment.json と setup.json を合わせる（settings と videos は setup.json から取る）
   function merge(exp, setup) {
@@ -57,9 +63,12 @@
     return typeof c === 'string' ? c : '';
   }
 
-  // exp：experiment.json、setup：setup.json（無ければ null）。env：modes（方式 id の配列）、axes（評価軸の組の id の配列）、has(path)（動画がフォルダにあるか）
+  // exp：experiment.json、setup：setup.json（無ければ null）。env：modes（方式の配列。modeTraits の形か、性質の要らない検査では id の文字列）、
+  // axes（評価軸の組の id の配列）、has(path)（動画がフォルダにあるか）
   function check(exp, env, setup = null) {
     const errors = [], warnings = [];
+    const modes = env.modes.map(m => (typeof m === 'string' ? { id: m } : m)), ids = modes.map(m => m.id);
+    const passModes = modes.filter(m => m.passes).map(m => m.id), cellModes = modes.filter(m => m.cells).map(m => m.id);
     if (!isObj(exp)) return { errors: ['experiment.json が JSON のオブジェクトではありません'], warnings };
     if (setup != null) {
       if (!isObj(setup)) errors.push('setup.json が JSON のオブジェクトではありません');
@@ -126,7 +135,7 @@
     };
     if (cfg.conditions != null) {
       if (!isObj(cfg.conditions) || Object.values(cfg.conditions).some(c => typeof c !== 'string')) errors.push('conditions は方式 id から条件名（文字列）への対応です');
-      else for (const m of Object.keys(cfg.conditions)) if (!env.modes.includes(m)) errors.push(`conditions：方式「${m}」はありません`);
+      else for (const m of Object.keys(cfg.conditions)) if (!ids.includes(m)) errors.push(`conditions：方式「${m}」はありません`);
     }
     chkSet(cfg.settings, 'setup.json'); chkRange(cfg.range, '全体の range'); chkSurvey(cfg.survey, '全体'); chkSurvey(cfg.finalSurvey, '全体', 'finalSurvey');
     // アンケートの URL（文字列か { url }）の一覧
@@ -151,7 +160,7 @@
       ts.forEach((t, k) => {
         const where = `${pid} の ${k + 1} 番目`;
         if (!isObj(t)) { errors.push(`${where}：試行がオブジェクトではありません`); return; }
-        if (!env.modes.includes(t.mode)) errors.push(`${where}：方式「${t.mode}」はありません`);
+        if (!ids.includes(t.mode)) errors.push(`${where}：方式「${t.mode}」はありません`);
         // 録画の試行（record: true）は、試行のときに実験者が録画を選んで評価区間を合わせる（動画のファイルも評価区間も要らない）
         if (t.record != null && t.record !== true) errors.push(`${where}：record は true です（録画の試行）`);
         else if (t.record && t.video != null) errors.push(`${where}：video と record の両方があります（どちらか一方です）`);
@@ -165,7 +174,7 @@
         // 1 軸ずつの回（options.passes）：軸を 1 つずつ評価する方式（CARMA・RankTrace）だけで，v・a を重ねずに並べる
         const pss = isObj(t.options) ? t.options.passes : undefined;
         if (pss !== undefined) {
-          if (!PASS_MODES.includes(t.mode)) errors.push(`${where}：options の passes は ${PASS_MODES.join('・')} だけで使えます`);
+          if (!passModes.includes(t.mode)) errors.push(`${where}：options の passes は ${passModes.join('・')} だけで使えます`);
           else if (!Array.isArray(pss) || !pss.length || pss.some(a => a !== 'v' && a !== 'a') || new Set(pss).size !== pss.length)
             errors.push(`${where}：options の passes は "v"（快度）と "a"（覚醒度）を重ねずに並べた配列です（例：["v", "a"]）`);
           else if (isObj(t.options) && t.options.axis != null) warnings.push(`${where}：options に passes があるので axis は使いません（軸は passes の順になります）`);
@@ -184,11 +193,10 @@
     for (const v of noRange) errors.push(`動画「${v}」の評価区間がありません（通常の画面で評価区間を合わせ、setup.json を書き出し直してください）`);
     if (!useVideos && anyVideo) warnings.push('動画ごとの評価区間（setup.json の videos）がありません。どの動画も全体の range（無ければ動画全体を 1 秒ごと）で評価します');
     if (!errors.length) warnings.push(...orderWarnings(ps));
-    // novoice は区間ごとに値を入れる方式（区間表の方式）だけに効く。ほかの方式で使う動画に書いてあれば警告する（カスタムは設計しだい）
-    const NV_MODES = ['excel', 'affectgrid', 'sam', 'panas', 'custom'];
+    // novoice は区間ごとに値を入れる方式（modeTraits の cells）だけに効く。ほかの方式で使う動画に書いてあれば警告する
     for (const [pid, ts] of Object.entries(ps)) for (const t of Array.isArray(ts) ? ts : []) {
       const vr = isObj(t) && !t.record && isObj(videos[t.video]) ? videos[t.video] : null;
-      if (vr && Array.isArray(vr.novoice) && vr.novoice.length && !NV_MODES.includes(t.mode)) warnings.push(`${pid}：動画「${t.video}」に novoice がありますが、方式「${t.mode}」には効きません（区間ごとに値を入れる方式：excel・affectgrid・sam・panas・custom）`);
+      if (vr && Array.isArray(vr.novoice) && vr.novoice.length && !cellModes.includes(t.mode)) warnings.push(`${pid}：動画「${t.video}」に novoice がありますが、方式「${t.mode}」には効きません（区間ごとに値を入れる方式：${cellModes.join('・')}）`);
     }
     return { errors, warnings };
   }
@@ -279,7 +287,7 @@
     return [...out];
   }
 
-  const api = { SETTINGS, DEF, SURVEY_BUILTINS, merge, rangeFor, conditionFor, check, orderWarnings, formPaths, lintForm };
+  const api = { SETTINGS, DEF, SURVEY_BUILTINS, modeTraits, merge, rangeFor, conditionFor, check, orderWarnings, formPaths, lintForm };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else AH._.expCheck = api;
 })();

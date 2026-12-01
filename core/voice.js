@@ -99,11 +99,12 @@
 
   // ---------- 入力の反映 ----------
   const toast = (msg, kind = 'ok') => _.hint(msg, kind === 'ok');
-  // 1軸だけを評価する状態か（CARMA・RankTrace の回、カスタムの1軸）
+  // 1軸だけを評価する状態か：定義の options に axis（評価する軸）がある方式の回（CARMA・RankTrace）か、
+  // dims（次元）がある方式の1軸（カスタム）。axis は core/exp-check.js の modeTraits の passes と同じ見方
   function oneAxis() {
-    const o = S.meta.options || {};
-    if (o.axis && (_.M.id === 'carma' || _.M.id === 'ranktrace')) return o.axis;
-    if (_.M.id === 'custom' && (o.dims === 'v' || o.dims === 'a')) return o.dims;
+    const o = S.meta.options || {}, d = _.M.options || {};
+    if (o.axis && 'axis' in d) return o.axis;
+    if ('dims' in d && (o.dims === 'v' || o.dims === 'a')) return o.dims;
     return null;
   }
   // 言われた秒数（列の表記と同じ読み方）を動画の時刻にする

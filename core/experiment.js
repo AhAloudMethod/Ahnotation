@@ -41,7 +41,7 @@
     return { cfgFile: base == null ? null : get('experiment.json'), setupFile: get('setup.json') || null, get, videos };
   }
   const readJSON = async f => JSON.parse((await f.text()).replace(/^﻿/, ''));   // 書き出したファイルは BOM で始まる
-  const env = get => ({ modes: Object.keys(modes), axes: Object.keys(_.AXES), has: p => !!get(p) });
+  const env = get => ({ modes: Object.values(modes).map(E.modeTraits), axes: Object.keys(_.AXES), has: p => !!get(p) });
 
   // ---------- 結果の zip をブラウザ（IndexedDB）に残す ----------
   // キーは「実験名|参加者|試行の番号」（やり直した回は |redo1 など、途中で抜けたものは末尾に |partial）。値は { name, blob, exp, pid, trial, time }
