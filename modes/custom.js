@@ -415,6 +415,7 @@
     onKey(e) {
       if (this._rank) return this._rank.onKey(e);
       if (curveKey(e)) return true;
+      if (table) return table.key(e);   // Excel：セルの外の数字キーは専用の Excel と同じ（今の区間の最後に入れていた行のセルに入れる。0 は発声なし）
       if (curve() && act().some(ax => AH.curveIsCurve(ax, AH.curSec()))) return false;   // 変化の区間はグラフだけで入れる（数字キーでセルの値にしない）
       const m = e.code.match(/^(Digit|Numpad)([1-9])$/);
       if (m && pointType()) { const ax = act().length === 1 ? act()[0] : (m[1] === 'Numpad' || e.shiftKey ? 'a' : 'v'); pointAction({ [ax]: +m[2] }); return true; }

@@ -207,6 +207,28 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.close();
   }
 
+  // ---- 4c. カスタムの Excel：セルの外の数字キーは専用の Excel と同じ（0 も入り、最後の行に入れ、Backspace では消さない） ----
+  {
+    const p = await open('custom');
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ahann_range')) localStorage.removeItem(k); AH._.setRange({ start: 0, bin: 1, count: 12, target: 12, edges: null }); });
+    await p.selectOption('.cfg > select', 'excel'); await p.waitForTimeout(200);
+    const outside = async (t, key) => { await p.evaluate(t => { document.activeElement.blur(); AH.seekTo(t); }, t); await p.waitForTimeout(150); await p.keyboard.press(key); await p.waitForTimeout(100); };
+    await outside(2.5, 'Digit0');
+    const zero = await p.evaluate(() => ({ v: AH.S.data.cells.v[2] ?? null, a: AH.S.data.cells.a[2] ?? null, focus: document.activeElement.dataset.s ?? null }));
+    await p.keyboard.press('Escape');
+    await p.click('input[data-ax=a][data-s="0"]'); await p.keyboard.type('3'); await p.keyboard.press('Escape');
+    await outside(3.5, 'Digit7');
+    const lastRow = await p.evaluate(() => ({ v: AH.S.data.cells.v[3] ?? null, a: AH.S.data.cells.a[3] ?? null, focus: [document.activeElement.dataset.ax, document.activeElement.dataset.s] }));
+    await p.keyboard.press('Escape');
+    await outside(3.5, 'Backspace');
+    const bs = await p.evaluate(() => AH.S.data.cells.a[3] ?? null);
+    check('カスタムの Excel：セルの外で 0 を押すと今の区間を発声なし（両軸 0）にしてセルに移る', zero.v === 0 && zero.a === 0 && zero.focus === '2', JSON.stringify(zero));
+    check('カスタムの Excel：セルの外の数字は最後に入れていた行に入る', lastRow.v === null && lastRow.a === 7 && lastRow.focus.join() === 'a,3', JSON.stringify(lastRow));
+    check('カスタムの Excel：セルの外の Backspace では区間を消さない（専用の Excel と同じ）', bs === 7, String(bs));
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ahann_range')) localStorage.removeItem(k); });
+    await p.close();
+  }
+
   // ---- 5. 変化ボタン ----
   {
     const p = await open('change');
