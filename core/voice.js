@@ -121,7 +121,7 @@
     el.innerHTML = hist.length ? hist.map(h => `<li><span class="time">${_.fmt(h.t)}</span> 「${h.text.replace(/</g, '&lt;')}」 → ${h.res}</li>`).join('') : '<li class="muted">まだありません</li>';
   }
   function applyVoice(p, t, text, alts = [text]) {
-    const res = [p.time != null ? p.time + '秒' : '', p.v != null ? '快度' + p.v : '', p.a != null ? '覚醒度' + p.a : '', p.cmd || ''].filter(Boolean).join(' ') || '読めず';
+    const res = [p.time != null ? p.time + '秒' : '', p.v != null ? _.ax('v').short + p.v : '', p.a != null ? _.ax('a').short + p.a : '', p.cmd || ''].filter(Boolean).join(' ') || '読めず';
     hist.unshift({ t, text, res }); hist.length = Math.min(hist.length, 10); showHist();
     const tHeard = t;
     if (p.time != null) t = videoTimeOf(p.time);

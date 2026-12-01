@@ -225,6 +225,9 @@ const FAKE = () => {
     await say(p, 'よくわからない', true);
     const hist = await p.$$eval('#voiceHist li', li => li.map(x => x.textContent));
     check('聞き取りの履歴を表示する（新しい順）', hist.length === 2 && /よくわからない.*読めず/.test(hist[0]) && /快度8.*快度8/.test(hist[1]), JSON.stringify(hist));
+    // 履歴の軸名は今の軸の組の名前（トーストと同じ）
+    const h2 = await p.evaluate(() => { AH._.setAxes('pana', true); AH._.applyVoice({ v: 3, a: 6 }, 2, 'x'); const t = document.querySelector('#voiceHist li').textContent; AH._.setAxes('va', true); return t; });
+    check('聞き取りの履歴の軸名は今の軸の組の名前', /ポジティブ3 ネガティブ6$/.test(h2), h2);
     await p.close();
   }
 
