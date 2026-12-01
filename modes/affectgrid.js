@@ -6,7 +6,7 @@
   const PAD = 46;   // グリッドの外周：数字（1〜9）と 8 つのラベルを置く
   let hover = null;   // マウスが乗っているマス [i, j]
   let flash = null;   // 入れたマスを一瞬強調する { i, j, at }
-  const FLASH_MS = 700;
+  const FLASH_MS = 300;
   const cellAt = e => {
     const r = c.getBoundingClientRect(), s9 = (c.clientWidth - PAD * 2) / 9;
     const i = Math.floor((e.clientX - r.left - PAD) / s9), j = Math.floor((e.clientY - r.top - PAD) / s9);
@@ -57,11 +57,11 @@
       }
       // マウスが乗っているマス：枠で示す
       if (hover) { g.strokeStyle = val; g.lineWidth = 2; g.strokeRect(PAD + hover[0] * s9 + 1, PAD + hover[1] * s9 + 1, s9 - 2, s9 - 2); }
-      // 入れた直後：マスの外へ広がって消える枠
+      // 入れた直後：押したマスが一瞬明るくなって戻る（今の区間のマスなら白く、次の区間へ移っていれば値の色で薄く）
       if (flash) {
-        const k = Math.min(1, (performance.now() - flash.at) / FLASH_MS), m = 2 + k * s9 * 0.35;
-        g.save(); g.globalAlpha = 1 - k; g.strokeStyle = val; g.lineWidth = 3;
-        g.strokeRect(PAD + flash.i * s9 - m, PAD + flash.j * s9 - m, s9 + 2 * m, s9 + 2 * m); g.restore();
+        const k = Math.min(1, (performance.now() - flash.at) / FLASH_MS), on = cv === flash.i + 1 && ca === 9 - flash.j;
+        g.save(); g.globalAlpha = (on ? 0.45 : 0.35) * (1 - k); g.fillStyle = on ? '#fff' : val;
+        g.fillRect(PAD + flash.i * s9 + 1, PAD + flash.j * s9 + 1, s9 - 2, s9 - 2); g.restore();
       }
       const L = PAD, R = w - PAD, T = PAD, B = w - PAD, M = w / 2;
       // 数字：横＝快度 1〜9（下）、縦＝覚醒度 1〜9（左）。今の区間の値は太字・色付き
