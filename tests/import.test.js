@@ -193,6 +193,23 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const s = await state(p), msg = p.dialogs.find(m => /読み込めない/.test(m)) || '';
     check('変化の入力：正しい行だけ読み、不正な行を警告する', same(s.events.map(e => e.t), [1, 3]) && /3 行目：d_valence/.test(msg) && /4 行目：t の「99」/.test(msg), msg.replace(/\n/g, ' / '));
     await p.close();
+    // 非 VA の軸（PANA・Thayer）で書き出した _ranks.csv は d_pa・d_energy などの列を持つ。d_ の列も軸の組に合わせて読み替える
+    for (const [cv, ca] of [['pa', 'na'], ['energy', 'tension']]) {
+      const rk = [`t,label,d_${cv},d_${ca},source`, '1,↗,1,1,input', '2,↓,0,-1,input'].join('\n');
+      const pr = await page({ mode: 'excel' });
+      await give(pr, [['P05_test_affectrank_ranks.csv', rk]]); await pr.waitForFunction(() => AH.S.meta.mode === 'affectrank');
+      const e = (await state(pr)).events;
+      check(`変化の入力：d_${cv}・d_${ca} の列を読む`, same(e.map(x => [x.t, x.dv, x.da]), [[1, 1, 1], [2, 0, -1]]), JSON.stringify(e));
+      await pr.close();
+    }
+    {
+      const rk = ['t,label,source', '1,↑,input'].join('\n');
+      const pr = await page({ mode: 'excel' });
+      await give(pr, [['P05_test_affectrank_ranks.csv', rk]]); await pr.waitForFunction(() => AH.S.meta.mode === 'affectrank');
+      const m = pr.dialogs.find(x => /読み込めない/.test(x)) || '';
+      check('変化の入力：方向の列が無ければ警告する', /方向の列（d_valence/.test(m), m.replace(/\n/g, ' / '));
+      await pr.close();
+    }
     const head = 'bin,label,t_start,t_end,pa1,pa2,pa3,pa4,pa5,pa6,pa7,pa8,na1,na2,na3,na4,na5,na6,na7,na8,n_answered,pa_sum,na_sum,no_voice,no_voice_preset';
     const pcsv = [head, '0,0:11,0.000,1.000,1,2,3,4,5,6,7,1,2,3,4,5,6,1,2,3,16,,,0,0'].join('\n');
     const q = await page({ mode: 'excel' });
