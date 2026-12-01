@@ -166,7 +166,7 @@
     AH.setArmed(false); AH.endStroke('option');
     const n = normalize({ ...o(), ...patch });
     for (const k of Object.keys(n)) S.meta.options[k] = n[k];
-    AH.addLog('option', { detail: JSON.stringify(patch) });
+    AH.addLog('option', { detail: Object.entries(patch).map(([k, v]) => `${k}=${v}`).join(' ') });   // AH.setOption と同じ k=v（プリセットは空白で並べる）
     if (patch.cuts === 'sec1' && AH.hasVideo()) AH.uniformRange(1);   // 1秒固定：評価区間を 1 秒ごとにする
     AH.remount();
   }
@@ -205,7 +205,7 @@
       const lab = h('label', {}, `<input type="checkbox"> ${l}`), cb = lab.querySelector('input');
       cb.checked = !!o()[k]; cb.addEventListener('change', () => apply({ [k]: cb.checked })); fb.appendChild(lab);
     }
-    if (o().time === 'disc') { const lab = h('label', {}, '<input type="checkbox"> 入力後に次の区間へ'), cb = lab.querySelector('input'); cb.checked = !!o().autoNext; cb.addEventListener('change', () => { S.meta.options.autoNext = cb.checked; AH.addLog('option', { detail: 'autoNext=' + cb.checked }); cb.blur(); }); fb.appendChild(lab); }
+    if (o().time === 'disc') { const lab = h('label', {}, '<input type="checkbox"> 入力後に次の区間へ'), cb = lab.querySelector('input'); cb.checked = !!o().autoNext; cb.addEventListener('change', () => { AH.setOption('autoNext', cb.checked); cb.blur(); }); fb.appendChild(lab); }
     box.appendChild(fb);
     note = h('div', { class: 'cfgNote' }, presetName()); box.appendChild(note);
     panel.appendChild(box);

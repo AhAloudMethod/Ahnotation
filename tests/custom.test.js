@@ -291,6 +291,18 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.close();
   }
 
+  // ---- 4f. 設定の操作ログ（option）の detail は AH.setOption と同じ k=v ----
+  {
+    const p = await open('custom');
+    await pick(p, 'インタフェース', 'circle'); await pick(p, '時間', 'disc');
+    await p.check('text=入力後に次の区間へ'); await p.waitForTimeout(100);
+    await p.selectOption('.cfg > select', 'key'); await p.waitForTimeout(150);
+    const r = await p.evaluate(() => ({ log: AH.S.log.filter(x => x.type === 'option').map(x => x.detail), autoNext: AH.S.meta.options.autoNext }));
+    check('カスタムの設定の操作ログは k=v（プリセットは k=v を空白で並べる）',
+      r.log[0] === 'rep=circle' && r.log[1] === 'time=disc' && r.log[2] === 'autoNext=true' && /^time=cont rep=buttons input=keyboard /.test(r.log[3]), JSON.stringify(r));
+    await p.close();
+  }
+
   // ---- 4d. テンキーのプリセット：数字キーの変化点と操作ログ（input・input_same）が専用のテンキーと同じ ----
   {
     const run = async (mode, preset) => {
