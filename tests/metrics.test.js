@@ -176,6 +176,27 @@ const problems = fs.readFileSync(path.join(outDir(exp, 'exp2'), 'problems.txt'),
   check('Thayer：_60hz.csv の energy・tension の列と照合して食い違いを書く', /食い違/.test(pk), pk);
 }
 
+// ---------- 6. 全体の conditions（方式 id → 条件名）で条件名を付けた実験の割り付けの照合 ----------
+{
+  const e6 = fresh('実験E');
+  fs.writeFileSync(path.join(e6, 'experiment.json'), JSON.stringify({ name: 'exp2', conditions: { excel: '表', darma: 'ジョイ' }, participants: { P01: [
+    { mode: 'excel', video: 'v.mp4' }, { mode: 'excel', condition: '個別', video: 'v.mp4' }, { mode: 'excel', video: 'v.mp4' },
+  ] } }));
+  makeTrial(e6, { trial: 0, condition: '表', log: [L(0, 'task_start'), L(1000, 'task_end')] });
+  makeTrial(e6, { trial: 1, condition: '個別', log: [L(0, 'task_start'), L(1000, 'task_end')] });
+  makeTrial(e6, { trial: 2, condition: '別', log: [L(0, 'task_start'), L(1000, 'task_end')] });
+  run(e6, {});
+  const pd = fs.readFileSync(path.join(outDir(e6, 'exp2'), 'problems.txt'), 'utf8');
+  check('全体の conditions の条件名は割り付けと合う', !/t0[12].*条件/.test(pd), pd);
+  check('全体の conditions と違う条件名は書く', /t03.*条件.*別.*表/.test(pd), pd);
+  // 配る ツール/ には core/ が無いので metrics.js は同じ決まりを持つ：core/exp-check.js の conditionFor と食い違わないか
+  const { conditionFor } = require('../core/exp-check');
+  const { conditionOf } = require('../tools/collect/metrics');
+  const cases = [[{}, { mode: 'excel' }], [{ conditions: { excel: '表' } }, { mode: 'excel' }], [{ conditions: { excel: '表' } }, { mode: 'excel', condition: '' }],
+    [{ conditions: { excel: '表' } }, { mode: 'excel', condition: 'A' }], [{ conditions: { excel: 3 } }, { mode: 'excel' }], [{ conditions: [] }, { mode: 'excel' }], [{ conditions: { darma: 'j' } }, { mode: 'excel' }]];
+  check('割り付けの条件名の決まりが core/exp-check.js の conditionFor と同じ', cases.every(([c, t]) => conditionOf(c, t) === conditionFor(c, t)), JSON.stringify(cases.map(([c, t]) => [conditionOf(c, t), conditionFor(c, t)])));
+}
+
 console.log(r && r.written ? `written ${r.written.length}` : '');
 console.log('errors:', failed ? failed + ' failed' : 'none');
 process.exitCode = failed ? 1 : 0;

@@ -39,6 +39,14 @@ function options(expDir, cli) {
   return o;
 }
 
+// 試行の条件名：試行の condition ＞ 全体の conditions（方式 id → 条件名）．無ければ空．
+// core/exp-check.js の conditionFor と同じ（zip の condition はそれで決まる）．配る ツール/ には core/ が無いので写して持つ（tests/metrics.test.js で一致を確かめる）
+function conditionOf(cfg, t) {
+  if (typeof t.condition === 'string') return t.condition;
+  const cs = cfg.conditions, c = cs && typeof cs === 'object' && !Array.isArray(cs) ? cs[t.mode] : null;
+  return typeof c === 'string' ? c : '';
+}
+
 // 割り付け（実験フォルダの experiment.json の participants）と照合する
 function checkAssignment(expDir, name, trials) {
   const file = path.join(expDir, 'experiment.json');
@@ -53,7 +61,7 @@ function checkAssignment(expDir, name, trials) {
     if (!e) { out.push(`${t.name}：割り付けに無い試行です`); continue; }
     const diff = (label, a, b) => { if (a !== b) out.push(`${t.name}：割り付けと${label}が違います（zip：${a}，割り付け：${b}）`); };
     diff('方式', t.method, e.mode || '');
-    diff('条件', t.condition, e.condition || '');
+    diff('条件', t.condition, conditionOf(j, e));
     diff('練習か', t.practice ? 'はい' : 'いいえ', e.practice ? 'はい' : 'いいえ');
     if (e.video && !e.record) diff('動画', t.video, path.basename(e.video));
   }
@@ -137,4 +145,4 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { run, options, checkAssignment };
+module.exports = { run, options, checkAssignment, conditionOf };
