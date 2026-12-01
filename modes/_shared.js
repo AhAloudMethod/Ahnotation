@@ -461,6 +461,24 @@
     };
     sync(); return sync;
   }
+  // 今の時刻に変化点を置く（テンキー・カスタムの数字で入れる連続の方式）。vals は { 軸: 値 }。
+  // どの軸も今の値と同じなら置かずに input_same を残す（押したが変わらなかった操作も分かるように）。置いたら true
+  function placeNow(vals) {
+    const before = AH.snapshot(); let ch = false;
+    for (const [ax, v] of Object.entries(vals)) ch = AH.placePoint(ax, AH.vt(), v) || ch;
+    const vs = Object.values(vals), log = { axis: Object.keys(vals).join(''), value: vs.length === 1 ? vs[0] : vs.join('/') };
+    if (!ch) { AH.addLog('input_same', log); return false; }
+    AH.pushUndo(before); AH.addLog('input', log); AH.refresh(); return true;
+  }
+  // 1〜9 のボタンの行（テンキー・カスタムの1〜9ボタン）。onPick(i) を呼ぶ。返り値はボタンの入れ物（.keys）と行。
+  // o：keys（見出しの右の操作の札）・now（今の値の欄を出す）・mid（両端のラベルの間に「中立」）
+  function nineRow(parent, ax, onPick, o = {}) {
+    const { name, lo, hi } = AH.ax(ax);
+    const row = h('div', { class: 'axis ' + ax }, `<h2><span>${name}</span>${o.keys ? `<span class="time">${o.keys}</span>` : ''}</h2>${o.now ? '<div class="now">5</div>' : ''}<div class="keys"></div><div class="ends"><span>${lo}</span>${o.mid ? '<span>中立</span>' : ''}<span>${hi}</span></div>`);
+    const keys = row.querySelector('.keys');
+    for (let i = 1; i <= 9; i++) keys.appendChild(h('button', { 'data-v': i, onclick: e => { onPick(i); e.currentTarget.blur(); } }, String(i)));
+    parent.appendChild(row); return { row, keys };
+  }
   const setBoth = (s, v, a, how) => AH.setCells(s, { v, a }, how);
   // 入力後に次の区間へ。聴いてから入力で止まっているときは、次の区間を始めから聴く（シークだけだと Enter で 1 区間飛ばす）
   function autoNext(s) {
@@ -639,6 +657,6 @@
 
   AH.ui = {
     opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindHold, planeCanvas, drawSquareFrame, circleGeom, drawCircleFrame, strength, posColor, drawTrailLine, gridCircle, gridBar, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
-    secStrip, lockNote, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, dead, stick, sliders, passSelector, rankPad,
+    secStrip, lockNote, placeNow, nineRow, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, dead, stick, sliders, passSelector, rankPad,
   };
 })();

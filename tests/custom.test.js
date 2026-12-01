@@ -268,6 +268,23 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.close();
   }
 
+  // ---- 4d. テンキーのプリセット：数字キーの変化点と操作ログ（input・input_same）が専用のテンキーと同じ ----
+  {
+    const run = async (mode, preset) => {
+      const p = await open(mode);
+      if (preset) { await p.selectOption('.cfg > select', preset); await p.waitForTimeout(150); await p.evaluate(() => document.activeElement.blur()); }
+      await p.evaluate(() => { AH.seekTo(2); AH.S.log.length = 0; }); await p.waitForTimeout(150);
+      await p.keyboard.press('Digit7'); await p.keyboard.press('Digit7'); await p.keyboard.press('Shift+Digit3');
+      await p.click('.axis.a .keys button[data-v="3"]');
+      const r = await p.evaluate(() => ({ v: AH.S.data.points.v.map(x => [x.t, x.val]), a: AH.S.data.points.a.map(x => [x.t, x.val]),
+        log: AH.S.log.filter(x => /^input/.test(x.type)).map(x => [x.type, x.axis, x.value]) }));
+      await p.close(); return r;
+    };
+    const key = await run('key'), cus = await run('custom', 'key');
+    check('カスタムのテンキーのプリセット：変化点と操作ログ（同じ値は input_same）が専用のテンキーと同じ',
+      JSON.stringify(key) === JSON.stringify(cus) && key.log.some(x => x[0] === 'input_same'), JSON.stringify({ key, cus }));
+  }
+
   // ---- 5. 変化ボタン ----
   {
     const p = await open('change');

@@ -1,7 +1,7 @@
 // カスタム：設計軸を自由に組み合わせる（先行研究にない組み合わせも作れる）
 (() => {
   const { S, pen, video } = AH;
-  const { opts, live, follower, h, stored, nowRow, armHint, squareVal, circleVal, drawSquareFrame, drawCircleFrame, posColor, drawTrailLine, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail, secStrip, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
+  const { opts, live, follower, h, stored, nowRow, armHint, squareVal, circleVal, drawSquareFrame, drawCircleFrame, posColor, drawTrailLine, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail, secStrip, placeNow, nineRow, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
   const o = () => opts();
   const follow = follower();
   // インタフェース（rep）。grid・sam・buttons は1〜9の整数だけ、rank8 は変化の方向（相対イベント）
@@ -149,10 +149,7 @@
       AH.setCells(s, vv, 'custom');
       if (act().every(ax => S.data.cells[ax][s] != null)) autoNext(s);
     } else {
-      const before = AH.snapshot(); let ch = false;
-      for (const [ax, v] of Object.entries(vv)) ch = AH.placePoint(ax, AH.vt(), v) || ch;
-      if (ch) { AH.pushUndo(before); AH.addLog('input', { axis: Object.keys(vv).join(''), value: Object.values(vv).join('/') }); }
-      AH.refresh();
+      if (!placeNow(vv)) AH.refresh();   // 同じ値なら置かずに input_same を残す（テンキーと同じ）
     }
   }
   function cur(t) {
@@ -359,14 +356,7 @@
         if (o().rep === 'sam') { const sb = h('div', { class: 'planeBox sam' }); rows = samRows(sb, (ax, i) => pointAction({ [ax]: i }), act()); panel.appendChild(sb); ringBox = sb; }
         else {
           rows = {};
-          for (const ax of ['v', 'a']) {
-            if (!act().includes(ax)) continue;
-            const L = AH.ax(ax);
-            const r = h('div', { class: 'axis ' + ax }, `<h2><span>${L.name}</span></h2><div class="keys"></div><div class="ends"><span>${L.lo}</span><span>${L.hi}</span></div>`);
-            const kc = r.querySelector('.keys');
-            for (let i = 1; i <= 9; i++) kc.appendChild(h('button', { 'data-v': i, onclick: e => { pointAction({ [ax]: i }); e.currentTarget.blur(); } }, String(i)));
-            box.appendChild(r); rows[ax] = kc;
-          }
+          for (const ax of ['v', 'a']) if (act().includes(ax)) rows[ax] = nineRow(box, ax, i => pointAction({ [ax]: i })).keys;
         }
       } else {
         c = h('canvas', { class: o().rep === 'sliders' ? 'bars' : 'plane', 'aria-label': REPS[o().rep] });

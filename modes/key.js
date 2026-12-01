@@ -1,23 +1,17 @@
 // ---- 変化点キー（本研究の試作） ----
 (() => {
-  const { h } = AH.ui;
+  const { placeNow, nineRow } = AH.ui;
   let lastAxis = 'v', els = {};
   function setValue(axis, val) {
     lastAxis = axis;
-    const before = AH.snapshot();
-    if (!AH.placePoint(axis, AH.vt(), val)) { AH.addLog('input_same', { axis, value: val }); return; }
-    AH.pushUndo(before); AH.addLog('input', { axis, value: val }); AH.refresh();
+    placeNow({ [axis]: val });
   }
   AH.register({
     id: 'key', group: '時間連続・2次元', label: 'テンキー', model: 'series', init: { v: 5, a: 5 }, side: 'narrow', integer: true,
     help: '<p>値が変わったと思った瞬間に数字を押すと、その時刻から次の変化点までその値が続きます。<kbd>1</kbd>〜<kbd>9</kbd> 快度、<kbd>Shift</kbd>+数字またはテンキーで覚醒度。<kbd>Backspace</kbd> 直前の変化点を削除（枠が濃いほうの軸）。</p>',
     mount({ panel }) {
       for (const [ax, keys] of [['v', 'キー 1〜9'], ['a', 'Shift+1〜9']]) {
-        const { name, lo, hi } = AH.ax(ax);
-        const box = h('div', { class: 'axis ' + ax }, `<h2><span>${name}</span><span class="time">${keys}</span></h2><div class="now">5</div><div class="keys"></div><div class="ends"><span>${lo}</span><span>中立</span><span>${hi}</span></div>`);
-        const kc = box.querySelector('.keys');
-        for (let i = 1; i <= 9; i++) kc.appendChild(h('button', { 'data-v': i, onclick: e => { setValue(ax, i); e.currentTarget.blur(); } }, String(i)));
-        panel.appendChild(box); els[ax] = box;
+        els[ax] = nineRow(panel, ax, i => setValue(ax, i), { keys, now: true, mid: true }).row;
       }
     },
     update(t) {
