@@ -4,7 +4,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { URL, VID, BROWSER, out } = require('./_env');
-const { novoiceRanges } = require('../tools/novoice-from-panas');
+const { novoiceRanges, parseCSV } = require('../tools/novoice-from-panas');
 const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
 const TOOL = path.join(__dirname, '..', 'tools', 'exp-check.js'), NV = path.join(__dirname, '..', 'tools', 'novoice-from-panas.js');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -35,6 +35,7 @@ const run = dir => { const r = spawnSync(process.execPath, [TOOL, dir], { encodi
   const t2 = spawnSync(process.execPath, [NV, out('nv_other.csv')], { encoding: 'utf8' });
   check('補助ツール：_panas.csv でないファイルは案内を出して終了コード 1', t2.status === 1 && /_panas\.csv ではない/.test(t2.stderr), t2.stderr.trim());
   check('補助ツール：発声なしが無ければ空の一覧', same(novoiceRanges(csv.replace(/,1,0$/gm, ',0,0')).ranges, []));
+  check('補助ツール：CSV の空の行（値がすべて空の行も）は飛ばし，引用符の中の改行とカンマは値に残す', same(parseCSV('﻿a,b\r\n\r\n"x\r\ny","1,2"\n,\n3,'), [['a', 'b'], ['x\r\ny', '1,2'], ['3', '']]));
 
   // 2. 検査：novoice の形
   const ok = run(folder('nv_ok', CFG, setupWith([[2, 4], [7.5, 9]])));
