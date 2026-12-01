@@ -1,7 +1,7 @@
 // カスタム：設計軸を自由に組み合わせる（先行研究にない組み合わせも作れる）
 (() => {
   const { S, pen, video } = AH;
-  const { opts, live, follower, h, stored, nowRow, armHint, squareVal, circleVal, drawSquareFrame, drawCircleFrame, posColor, drawTrailLine, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail, secStrip, placeNow, nineRow, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
+  const { opts, live, follower, h, stored, nowRow, armHint, squareVal, circleVal, drawSquareFrame, drawCircleFrame, posColor, ringOf, showRing, drawTrailLine, GRID_PAD, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail, secStrip, placeNow, nineRow, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
   const o = () => opts();
   const follow = follower();
   // インタフェース（rep）。grid・sam・buttons は1〜9の整数だけ、rank8 は変化の方向（相対イベント）
@@ -361,7 +361,7 @@
       } else {
         c = h('canvas', { class: o().rep === 'sliders' ? 'bars' : 'plane', 'aria-label': REPS[o().rep] });
         box.appendChild(c); bindCanvas();
-        PAD = o().rep === 'grid' ? 46 : 26; fx = o().rep === 'grid' ? gridFx(c, () => PAD) : null;
+        PAD = o().rep === 'grid' ? GRID_PAD : 26; fx = o().rep === 'grid' ? gridFx(c, () => PAD) : null;
       }
       panel.appendChild(box); ringBox = ringBox || box;
       const nr = nowRow(box); this._now = nr;
@@ -412,14 +412,7 @@
       if (rows) for (const ax of Object.keys(rows)) for (const b of rows[ax].children) b.classList.toggle('on', cv[ax] != null && +b.dataset.v === Math.round(cv[ax]));
       if (this._now) this._now({ v: cv.v ?? NaN, a: cv.a ?? NaN });
       // 画面枠の色：動画の枠（別ウィンドウのときは入力の欄の枠。RCEA と同じ）
-      const st = document.getElementById('stage'), away = document.body.classList.contains('pip');
-      let ring = '';
-      if (o().border && cv.v != null && cv.a != null && !rel()) {
-        const it = AH.intensity(cv.v, cv.a);
-        ring = `0 0 0 8px ${it > 0.02 ? AH.rgba(AH.quadColor(cv.v, cv.a), 0.25 + 0.75 * it) : 'transparent'}`;
-      }
-      st.style.boxShadow = away ? '' : ring;
-      if (ringBox) ringBox.style.boxShadow = away ? ring.replace('8px', '6px') : '';
+      showRing(o().border && cv.v != null && cv.a != null && !rel() ? ringOf(cv.v, cv.a) : '', ringBox);
       if (strip) strip();
     },
   });

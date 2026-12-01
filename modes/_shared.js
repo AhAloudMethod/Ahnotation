@@ -124,6 +124,7 @@
   // 9×9 グリッド（Affect Grid・カスタムのグリッド）の入力の手応え：マウスが乗っているマスの枠、押したマスが一瞬明るくなる、
   // 縦横の数字 1〜9（下＝快度、左＝覚醒度。今の値の数字は色付きの太字）。光るのは options.flash＝false（experiment.json）で消せる。
   // pad はグリッドの外周（関数）。マスと線を描いた後に draw を呼ぶ
+  const GRID_PAD = 46;   // 9×9 グリッドの外周：数字（1〜9）と 8 つのラベルを置く（Affect Grid・カスタムのグリッド）
   function gridFx(c, pad) {
     const MS = 300;
     let hover = null, flash = null;
@@ -208,6 +209,17 @@
   const strength = it => 0.25 + 0.75 * it;
   // 位置の色（FEELTRACE・カスタム）：位置の色相に、強度に応じた濃さ
   const posColor = (v, a) => AH.rgba(AH.gradColor(v, a), strength(AH.intensity(v, a)));
+  // 画面枠の色（RCEA・カスタム）：象限の色を強度に応じた濃さで 8px。中性の近く（強度 0.02 以下）は透明
+  function ringOf(v, a) {
+    const it = AH.intensity(v, a);
+    return `0 0 0 8px ${it > 0.02 ? AH.rgba(AH.quadColor(v, a), strength(it)) : 'transparent'}`;
+  }
+  // 画面枠の色を当てる：動画の枠に。別ウィンドウ（pip）のときは入力の欄の枠 box に 6px で
+  function showRing(ring, box) {
+    const away = document.body.classList.contains('pip');
+    document.getElementById('stage').style.boxShadow = away ? '' : ring;
+    if (box) box.style.boxShadow = away ? ring.replace('8px', '6px') : '';
+  }
   // 線の軌跡（EMuJoy・カスタム）：trail() の点列を、古いほど薄く線でつなぐ。k は最新の線の濃さ（EMuJoy 0.6、FEELTRACE の円の軌跡 0.5）
   function drawTrailLine(g, tr, X, Y, col, k) {
     g.strokeStyle = col; g.lineWidth = 2;
@@ -662,7 +674,7 @@
   }
 
   AH.ui = {
-    opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindHold, planeCanvas, drawSquareFrame, circleGeom, drawCircleFrame, strength, posColor, drawTrailLine, gridCircle, gridBar, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
+    opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindHold, planeCanvas, drawSquareFrame, circleGeom, drawCircleFrame, strength, posColor, ringOf, showRing, drawTrailLine, gridCircle, gridBar, GRID_PAD, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
     secStrip, lockNote, placeNow, nineRow, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, dead, stick, sliders, passSelector, flashHit, recentEvents, rankPad,
   };
 })();

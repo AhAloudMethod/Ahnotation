@@ -1,7 +1,7 @@
 // ---- RCEA（円形の仮想ジョイスティック・象限色・画面枠の色）。ジョイスティックは動画の外（ツールの列）に置く ----
 (() => {
   const { pen } = AH;
-  const { opts, h, stored, nowRow, toggle, circleVal, bindHold, stick, drawCircleFrame } = AH.ui;
+  const { opts, h, stored, nowRow, toggle, circleVal, bindHold, stick, drawCircleFrame, ringOf, showRing } = AH.ui;
   let pad, g, now; const PAD = 22;   // 円の外に軸のラベルを書く余白
   const stk = stick(true);   // ジョイスティック（円の外は円周に吸着）
   const spring = () => !!opts().spring;
@@ -32,12 +32,7 @@
       const x = cx + (cur.v - 5) / 4 * R, y = cy - (cur.a - 5) / 4 * R;
       g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill();
       g.strokeStyle = AH.isWriting() ? AH.css('--pen') : 'rgba(0,0,0,.55)'; g.lineWidth = 2; g.stroke();
-      const it = AH.intensity(cur.v, cur.a);
-      // 画面枠の色：動画の枠（別ウィンドウのときはジョイスティックの枠）
-      const ring = it > 0.02 ? `0 0 0 8px ${AH.rgba(AH.quadColor(cur.v, cur.a), 0.25 + 0.75 * it)}` : '0 0 0 8px transparent';
-      const away = document.body.classList.contains('pip');
-      document.getElementById('stage').style.boxShadow = away ? '' : ring;
-      pad.parentNode.style.boxShadow = away ? ring.replace('8px', '6px') : '';
+      showRing(ringOf(cur.v, cur.a), pad.parentNode);   // 画面枠の色：動画の枠（別ウィンドウのときはジョイスティックの枠）
       now(cur);
     },
   });
