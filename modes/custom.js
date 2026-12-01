@@ -132,7 +132,7 @@
   const joyMode = () => !pointType() && (o().rep === 'plane' || o().rep === 'circle') && (o().input === 'gamepad' || (o().input === 'mouse' && stk().on()));
   const slDev = () => o().rep === 'sliders' && o().time === 'cont' && !rel() && sl.on();
   const slIdx = ax => (act().length === 1 ? 0 : ax === 'v' ? 0 : 1);
-  let c = null, g = null, rows = null, strip = null, note = null, table = null, memo = null, nvSync = null;
+  let c = null, g = null, rows = null, strip = null, note = null, table = null, memo = null, nvSync = null, ringBox = null;   // ringBox：別ウィンドウのときに画面枠の色を付ける入力の欄
   let PAD = 26, fx = null;   // グリッドは数字（1〜9）を置くので外周を広げる（mount で決める）。fx：グリッドの入力の手応え（modes/_shared.js の gridFx。options.flash＝false で光らせない）
 
   function writeMode() {
@@ -362,7 +362,7 @@
     mount({ panel, overlay, under }) {
       Object.assign(S.meta.options, normalize(S.meta.options));
       config(panel);
-      rows = null; c = null; g = null; this._rank = null; this._now = null; strip = null; table = null; memo = null; nvSync = null;
+      rows = null; c = null; g = null; this._rank = null; this._now = null; strip = null; table = null; memo = null; nvSync = null; ringBox = null;
       if (rank()) { this._rank = rankPad(panel, act()); return; }
       if (xl()) {
         table = xlTable(under, act(), o().values === 'real', curve());
@@ -374,7 +374,7 @@
       }
       const box = h('div', { class: 'planeBox' });
       if (o().rep === 'sam' || o().rep === 'buttons') {
-        if (o().rep === 'sam') { const sb = h('div', { class: 'planeBox sam' }); rows = samRows(sb, (ax, i) => pointAction({ [ax]: i }), act()); panel.appendChild(sb); }
+        if (o().rep === 'sam') { const sb = h('div', { class: 'planeBox sam' }); rows = samRows(sb, (ax, i) => pointAction({ [ax]: i }), act()); panel.appendChild(sb); ringBox = sb; }
         else {
           rows = {};
           for (const ax of ['v', 'a']) {
@@ -391,7 +391,7 @@
         box.appendChild(c); bindCanvas();
         PAD = o().rep === 'grid' ? 46 : 26; fx = o().rep === 'grid' ? gridFx(c, () => PAD) : null;
       }
-      panel.appendChild(box);
+      panel.appendChild(box); ringBox = ringBox || box;
       const nr = nowRow(box); this._now = nr;
       if (rel()) box.querySelector('.nowRow').hidden = true;   // 相対尺度では数値を見せない
       strip = o().time === 'disc' ? secStrip(under) : null;
@@ -439,11 +439,15 @@
       if (c && g) { if (o().rep === 'sliders') drawSliders(t, cv); else drawPlaneLike(t, cv); }
       if (rows) for (const ax of Object.keys(rows)) for (const b of rows[ax].children) b.classList.toggle('on', cv[ax] != null && +b.dataset.v === Math.round(cv[ax]));
       if (this._now) this._now({ v: cv.v ?? NaN, a: cv.a ?? NaN });
-      const st = document.getElementById('stage');
+      // 画面枠の色：動画の枠（別ウィンドウのときは入力の欄の枠。RCEA と同じ）
+      const st = document.getElementById('stage'), away = document.body.classList.contains('pip');
+      let ring = '';
       if (o().border && cv.v != null && cv.a != null && !rel()) {
         const it = AH.intensity(cv.v, cv.a);
-        st.style.boxShadow = `0 0 0 8px ${it > 0.02 ? AH.rgba(AH.quadColor(cv.v, cv.a), 0.25 + 0.75 * it) : 'transparent'}`;
-      } else st.style.boxShadow = '';
+        ring = `0 0 0 8px ${it > 0.02 ? AH.rgba(AH.quadColor(cv.v, cv.a), 0.25 + 0.75 * it) : 'transparent'}`;
+      }
+      st.style.boxShadow = away ? '' : ring;
+      if (ringBox) ringBox.style.boxShadow = away ? ring.replace('8px', '6px') : '';
       if (strip) strip();
     },
   });

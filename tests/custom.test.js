@@ -254,6 +254,20 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.close();
   }
 
+  // ---- 4f. 画面枠の色：別ウィンドウ（pip）のときは入力の欄の枠に付ける（RCEA と同じ） ----
+  {
+    const p = await open('custom');
+    const lab = p.locator('.cfg .opts label', { hasText: '画面枠の色' });
+    await lab.locator('input').check(); await p.waitForTimeout(150);
+    await p.evaluate(() => { AH.S.data.points.v[0].val = 9; AH.S.data.points.a[0].val = 9; AH.refresh(); }); await p.waitForTimeout(150);
+    const shadow = () => p.evaluate(() => ({ stage: document.getElementById('stage').style.boxShadow, box: document.querySelector('canvas.plane').parentNode.style.boxShadow }));
+    const normal = await shadow();
+    await p.evaluate(() => { document.body.classList.add('pip'); AH.refresh(); }); await p.waitForTimeout(150);
+    const pip = await shadow();
+    check('カスタムの画面枠の色：普段は動画の枠、別ウィンドウのときは入力の欄の枠', /rgb/.test(normal.stage) && !normal.box && !pip.stage && /rgb/.test(pip.box), JSON.stringify({ normal, pip }));
+    await p.close();
+  }
+
   // ---- 5. 変化ボタン ----
   {
     const p = await open('change');
