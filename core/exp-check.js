@@ -30,8 +30,11 @@
   const DEF = Object.fromEntries(SETTINGS.map(s => [s.key, s.def]));
   // 画面の中で出す同梱のアンケート（core/survey.js の BUILTIN と同じ名前）
   const SURVEY_BUILTINS = ['nasa-tlx', 'raw-tlx', 'sus'];
-  const VIDEO_KEYS = ['start', 'end', 'bin', 'label', 'edges', 'duration', 'ref', 'refVideo', 'novoice', 'labelZero'];   // labelZero：列の表記が 0 になる時刻（秒。ゲームのタイマーに合わせる）。ref：基準音声の時刻（秒。無ければ最初の声）。refVideo：基準音声の動画（フォルダからの相対パス。ref はこの動画の秒）。novoice：発声なしの区間 [[始め, 終わり（秒）], …]（PANAS。事前に印が付き、参加者は変えられない）
+  const VIDEO_KEYS = ['start', 'end', 'bin', 'label', 'edges', 'duration', 'ref', 'refVideo', 'novoice', 'labelZero'];   // labelZero：列の表記が 0 になる時刻（秒。ゲームのタイマーに合わせる）。ref：基準音声の時刻（秒。無ければ最初の声）。refVideo：基準音声の動画（フォルダからの相対パス。ref はこの動画の秒）。novoice：発声なしの区間 [[始め, 終わり（秒）], …]（区間ごとに値を入れる方式（modeTraits の cells）で、事前に印が付き、参加者は変えられない）
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  // 画面の中のアンケートで答える欄の無い設問の種類（答える欄が無いか、中の設問に答える）。
+  // 定義の検査（lintForm）は name を求めず、core/survey.js は必須を当てず回答の表にも出さない
+  const NO_INPUT = ['html', 'image', 'expression', 'panel', 'paneldynamic'];
 
   // 方式の定義から検査に使う性質を引く。ブラウザは登録した定義から作り（core/experiment.js）、Node は tools/exp-check.js がソースから同じものを読む
   //  - passes：options.passes（1 試行の中で軸を 1 つずつ評価する回）が使える＝定義の options に axis（評価する軸）がある（CARMA・RankTrace）。実験モード（core/experiment.js）が回を進める
@@ -264,7 +267,7 @@
         if (Array.isArray(e.elements)) walk(e.elements);
         if (Array.isArray(e.templateElements)) walk(e.templateElements);
         if (!e.type) errors.push(`${where}：type の無い設問があります（${e.name || e.title || '名前なし'}）`);
-        if (e.type === 'html' || e.type === 'image' || e.type === 'panel') continue;
+        if (NO_INPUT.includes(e.type)) continue;
         if (!e.name) { errors.push(`${where}：name の無い設問があります（${e.title || e.type}）`); continue; }
         if (names.has(e.name)) errors.push(`${where}：設問の name「${e.name}」が重複しています（回答の列が混ざります）`);
         names.add(e.name);
@@ -287,7 +290,7 @@
     return [...out];
   }
 
-  const api = { SETTINGS, DEF, SURVEY_BUILTINS, modeTraits, merge, rangeFor, conditionFor, check, orderWarnings, formPaths, lintForm };
+  const api = { SETTINGS, DEF, SURVEY_BUILTINS, NO_INPUT, modeTraits, merge, rangeFor, conditionFor, check, orderWarnings, formPaths, lintForm };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else AH._.expCheck = api;
 })();

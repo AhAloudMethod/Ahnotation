@@ -106,5 +106,9 @@ const balanced = Object.fromEntries(LM.map((row, p) => [`P0${p + 1}`, row.flatMa
   check('動画の試行と録画の試行を混ぜられる（録画の試行には評価区間を求めない）', r7.code === 0 && !r7.text.includes('評価区間がありません'), r7.text);
   const r2 = run(out('expc_none'));
   check('experiment.json が無ければ終了コード 1', r2.code === 1 && r2.text.includes('見つかりません'), r2.text);
+  // アンケートの定義の検査：答える欄の無い設問（core/survey.js と同じ NO_INPUT）は name を求めず、答える設問に数えない
+  const { lintForm, NO_INPUT } = require('../core/exp-check');
+  const lf = lintForm({ elements: [{ type: 'expression', expression: '1' }, { type: 'paneldynamic', templateElements: [{ type: 'text', name: 'q1' }] }, { type: 'html', html: 'x' }] }, 'x');
+  check('アンケートの定義：答える欄の無い設問（expression・paneldynamic も）は name を求めない', !lf.errors.length && NO_INPUT.includes('expression') && NO_INPUT.includes('paneldynamic'), JSON.stringify(lf.errors));
 }
 console.log('ERRORS: none');

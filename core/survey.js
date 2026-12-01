@@ -7,7 +7,7 @@
   const _ = AH._;
   const BASE = 'vendor/surveyjs/';
   const COLS = ['survey', 'question', 'value', 'title', 'start_iso', 'end_iso'];
-  const NO_INPUT = ['html', 'image', 'expression', 'panel', 'paneldynamic'];   // 必須を当てない種類（答える欄が無いか、中の設問に当てる）
+  const { NO_INPUT } = _.expCheck;   // 答える欄の無い設問の種類：必須を当てず、回答の表に出さない（core/exp-check.js の lintForm と同じ一覧）
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 
   // ---------- 読み込み ----------
