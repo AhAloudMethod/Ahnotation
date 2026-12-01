@@ -73,6 +73,12 @@ function readZip(buf) {
     await p.keyboard.down(key); await p.waitForTimeout(700); await p.keyboard.up(key);
     await p.keyboard.press('Space'); await p.keyboard.press('KeyB'); await p.waitForTimeout(150);
   };
+  // グラフの快度（上）・覚醒度（下）の段を横になぞる（グラフの編集はオン）
+  const drawLane = async axis => {
+    const r = await p.locator('#tl').boundingBox(), y = r.y + r.height * (axis === 'v' ? 0.25 : 0.62);
+    await p.mouse.move(r.x + r.width * 0.3, y); await p.mouse.down();
+    await p.mouse.move(r.x + r.width * 0.5, y + 10, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(100);
+  };
   const npts = () => p.evaluate(() => ({ v: AH.S.data.points.v.filter(x => !x.init).length, a: AH.S.data.points.a.filter(x => !x.init).length }));
 
   await open();
@@ -85,6 +91,9 @@ function readZip(buf) {
   await write('ArrowUp');
   const n1 = await npts();
   check('快度の回は快度だけに書き込む', n1.v > 0 && n1.a === 0, JSON.stringify(n1));
+  await drawLane('a');
+  const n1g = await npts();
+  check('快度の回は，グラフの覚醒度の段をなぞっても書き込まない（シークになる）', n1g.a === 0 && n1g.v === n1.v, JSON.stringify(n1g));
 
   await p.click('#expDoneBtn');
   await p.waitForFunction(() => AH._.expState() === 'pass');
@@ -111,6 +120,11 @@ function readZip(buf) {
   await write('ArrowDown');
   const n4 = await npts();
   check('覚醒度の回は覚醒度だけに書き込み，快度の値は変えない', n4.a > 0 && n4.v === n1.v, JSON.stringify(n4));
+  const v4 = await p.evaluate(() => JSON.stringify(AH.S.data.points.v));
+  await drawLane('v');
+  check('覚醒度の回は，グラフの快度の段をなぞっても前の回の値を変えない', await p.evaluate(() => JSON.stringify(AH.S.data.points.v)) === v4);
+  await drawLane('a');
+  check('今の回の軸（覚醒度の段）はグラフでなぞって描き換えられる', (await npts()).a !== n4.a || await p.evaluate(() => AH.S.log.some(l => l.type === 'graph_down' && l.axis === 'a')));
 
   await p.click('#expDoneBtn');
   await p.waitForFunction(() => AH._.expState() === 'finished');

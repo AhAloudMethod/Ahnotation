@@ -11,7 +11,7 @@
   AH.register({
     id: 'ranktrace', group: '時間連続・1次元', label: 'RankTrace（上下限なし）', model: 'series', init: { v: 0, a: 0 }, unbounded: true, side: 'wide', animate: true,
     options: { axis: 'v' },
-    writeMode: () => 'armed', writeAxes: () => [ax()], sample: () => ({ [ax()]: ctrl, ...(byPad ? { pad: 'joy' } : {}) }), peek: () => ({ [ax()]: ctrl }),
+    writeMode: () => 'armed', writeAxes: () => [ax()], graphAxes: () => [ax()], sample: () => ({ [ax()]: ctrl, ...(byPad ? { pad: 'joy' } : {}) }), peek: () => ({ [ax()]: ctrl }),
     help: '<p>快度と覚醒度を1軸ずつ、2回に分けて評価します。マウスホイールや <kbd>↑</kbd>/<kbd>↓</kbd>で「さっきより上がった／下がった」を入力します。ジョイスティックは倒した量に応じた速さで値が動きます。上限・下限はなく、数値は表示しません。これまでの軌跡全体を見ながら相対的に判断してください。</p>',
     mount({ panel }) {
       const box = h('div', { class: 'planeBox' }); passSelector(box);

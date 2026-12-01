@@ -334,6 +334,7 @@
       return `<p>${t}${how}${val}${other() ? AH.ax(other()).name + 'は5に固定します。' : ''}</p>`;
     },
     writeMode,
+    graphAxes: () => act(),   // グラフで編集できる軸（1軸だけの設計は、その軸の段だけ）
     writeAxes() { const a = act(); return o().rep === 'sliders' && writeMode() === 'hold' ? a.filter(x => x === dragAxis) : a; },
     sample: () => qv(joyMode() ? stk().val() : writeMode() === 'hold' ? pen : { ...ctrl, ...(slDev() && act().some(ax => sl.owned(slIdx(ax))) ? { pad: 'slider' } : {}) }),
     peek: () => qv(joyMode() ? stk().val() : { ...ctrl }),
