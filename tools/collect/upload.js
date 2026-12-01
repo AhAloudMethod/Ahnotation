@@ -4,16 +4,14 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { readSettings } = require('./lib');
 
-const stripBom = s => (s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s);
 // 集めている途中の印や書きかけのファイルはあげない
 const EXCLUDES = ['.collect.lock', '*.tmp'];
 
-// あげ先．設定.json に "drive" が無ければ null
+// あげ先．設定.json が無いか "drive" が無ければ null
 function loadDrive(expDir) {
-  const file = path.join(expDir, 'ツール', '設定.json');
-  let c;
-  try { c = JSON.parse(stripBom(fs.readFileSync(file, 'utf8'))); } catch (e) { throw new Error(`ツール/設定.json を読めません（${e.message}）`); }
+  const c = readSettings(expDir) || {};
   if (c.drive === undefined) return null;
   // 1 文字のリモート名は rclone が Windows のドライブ（C: など）として扱うので認めない
   if (typeof c.drive !== 'string' || !/^[^:\\/]{2,}:/.test(c.drive)) {

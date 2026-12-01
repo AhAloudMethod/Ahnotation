@@ -75,17 +75,28 @@ function readTrialZip(file) {
   };
 }
 
+const stripBom = s => (s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s);
+
+// JSON のファイルを読む（BOM を許す）．読めなければ fs や JSON.parse の例外をそのまま投げる（理由の書き方は呼ぶ側で決める）
+const readJson = file => JSON.parse(stripBom(fs.readFileSync(file, 'utf8')));
+
+// <実験フォルダ>/experiment.json のパス
+const experimentFile = expDir => path.join(expDir, 'experiment.json');
+
+// <実験フォルダ>/ツール/設定.json の中身．ファイルが無ければ null，壊れていれば理由を付けて止める．
+// 集める（loadConfig），行動指標（metrics.js の metrics），Drive にあげる（upload.js の drive）がこれで読む
+function readSettings(expDir) {
+  const file = path.join(expDir, 'ツール', '設定.json');
+  if (!fs.existsSync(file)) return null;
+  try { return readJson(file); } catch (e) { throw new Error(`ツール/設定.json を読めません（${e.message}）`); }
+}
+
 const expand = p => p.replace(/%([^%]+)%/g, (all, k) => (process.env[k] !== undefined ? process.env[k] : all));
 
 // <実験フォルダ>/ツール/設定.json を読む．無ければ既定を使う
 function loadConfig(expDir) {
-  const file = path.join(expDir, 'ツール', '設定.json');
   const def = { zips: '%USERPROFILE%/Downloads', recordings: '%USERPROFILE%/Videos', recordingExts: ['.mkv', '.mp4'], logs: [] };
-  let c = {}, defaulted = true;
-  if (fs.existsSync(file)) {
-    try { c = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch (e) { throw new Error(`ツール/設定.json を読めません（${e.message}）`); }
-    defaulted = false;
-  }
+  const read = readSettings(expDir), defaulted = read === null, c = read || {};
   const dir = p => path.resolve(expDir, expand(p));
   for (const k of ['zips', 'recordings']) if (c[k] !== undefined && typeof c[k] !== 'string') throw new Error(`ツール/設定.json の ${k} はフォルダのパス（文字列）で書いてください`);
   if (c.logs !== undefined && (!Array.isArray(c.logs) || c.logs.some(l => !l || typeof l.name !== 'string' || !l.name || typeof l.path !== 'string' || !l.path)))
@@ -132,4 +143,4 @@ function matchGlob(rel, pattern) {
   return re.test(rel.replace(/\\/g, '/'));
 }
 
-module.exports = { unzip, readTrialZip, loadConfig, csvParse, csvWrite, matchGlob };
+module.exports = { unzip, readTrialZip, stripBom, readJson, experimentFile, readSettings, loadConfig, csvParse, csvWrite, matchGlob };

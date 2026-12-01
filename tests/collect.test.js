@@ -741,6 +741,14 @@ function makeFile(file, size, mtime) {
   check('Drive：--auto なら drive が無くても止めずに終わる', r.status === 0 && r.stdout.includes('drive'), r.stdout + r.stderr);
   r = run();
   check('Drive：--auto でなければ drive が無いと止める', r.status === 1, r.stdout + r.stderr);
+  // 設定.json そのものが無くても，--auto なら止めずに終わる（1_結果を集める.bat が集めた後に失敗で終わらない）
+  fs.unlinkSync(path.join(exp, 'ツール', '設定.json'));
+  check('Drive：設定.json が無ければ null', loadDrive(exp) === null);
+  r = run('--auto');
+  check('Drive：--auto なら設定.json が無くても止めずに終わる', r.status === 0 && r.stdout.includes('drive'), r.stdout + r.stderr);
+  r = run();
+  check('Drive：--auto でなければ設定.json が無いと止める', r.status === 1 && r.stdout.includes('drive'), r.stdout + r.stderr);
+  setDrive(undefined);
   if (!findRclone()) console.log('skip Drive：rclone が無いので，あげる検査を飛ばします');
   else {
     setDrive(`uptest:${out.replace(/\\/g, '/')}`);
