@@ -529,11 +529,12 @@
     return `<svg viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="12" r="10" class="body"/><path d="M7 47 Q7 26 20 24 Q33 26 33 47 Z" class="body"/>${extra}${face}</svg>`;
   }
   const samFig = (ax, lv) => (SAM_IMG[ax] ? `<img src="${samSrc(ax, lv)}" alt="">` : manikin(ax, lv));
-  // SAM の2行（9段階）。onPick(ax, i)
+  // SAM の2行（9段階）。onPick(ax, i)。行の名前と両端は今の軸の組から引く（専用の SAM は VA だけ。カスタムは PANA・Thayer でも使う）
   function samRows(parent, onPick, axes = ['v', 'a']) {
     const rows = {};
-    for (const [ax, name, lo, hi] of [['v', '快度', '不快', '快'], ['a', '覚醒度', '眠気', '覚醒']]) {
+    for (const ax of ['v', 'a']) {
       if (!axes.includes(ax)) continue;
+      const { name, lo, hi } = AH.ax(ax);
       const row = h('div', { class: 'samRow ' + ax }, `<div class="samHead">${name}</div>`), btns = h('div', { class: 'samBtns' });
       for (let i = 1; i <= 9; i++) {
         btns.appendChild(h('button', { 'data-v': i, 'aria-label': `${name} ${i}`, onclick: e => { onPick(ax, i); e.currentTarget.blur(); } },
@@ -636,11 +637,17 @@
   }
 
   // AffectRank の8方向ボタン（AffectRank・カスタム）。axes が1軸なら、その軸だけが変わる2方向にする。
-  // [ラベル, dv, da, テンキー]。返り値の onKey(e) はテンキーと Backspace（直近の入力の削除）を処理する
+  // [ラベル, dv, da, テンキー]。返り値の onKey(e) はテンキーと Backspace（直近の入力の削除）を処理する。
+  // ラベルは VA なら AffectRank の語（非覚醒など）、ほかの軸の組（カスタムの PANA・Thayer）なら軸の両端の語を「縦・横」の順につなぐ
   const RANK_DIRS = [['覚醒', 0, 1, 'Numpad8'], ['覚醒・快', 1, 1, 'Numpad9'], ['快', 1, 0, 'Numpad6'], ['非覚醒・快', 1, -1, 'Numpad3'],
                      ['非覚醒', 0, -1, 'Numpad2'], ['非覚醒・不快', -1, -1, 'Numpad1'], ['不快', -1, 0, 'Numpad4'], ['覚醒・不快', -1, 1, 'Numpad7']];
+  function rankLabel([label, dv, da]) {
+    if (AH._.axesCurrent() === 'va') return label;
+    const V = AH.ax('v'), A = AH.ax('a');
+    return [da > 0 ? A.hi : da < 0 ? A.lo : '', dv > 0 ? V.hi : dv < 0 ? V.lo : ''].filter(x => x).join('・');
+  }
   function rankPad(parent, axes = ['v', 'a']) {
-    const dirs = RANK_DIRS.filter(d => (axes.includes('v') || !d[1]) && (axes.includes('a') || !d[2]));
+    const dirs = RANK_DIRS.filter(d => (axes.includes('v') || !d[1]) && (axes.includes('a') || !d[2])).map(d => [rankLabel(d), ...d.slice(1)]);
     const btns = {}, box = h('div', { class: 'planeBox' }), pl = h('div', { class: 'arPlane' });
     const fire = (d, byPad = false) => { AH.addEvent({ label: d[0], dv: d[1], da: d[2], source: byPad ? 'gamepad' : 'input' }); flashHit(btns[d[0]]); };
     // ジョイスティック：FIRE まで倒すと、いちばん近い方向を1回入れる。REARM の内側に戻すまで次は入らない（倒したままで連打にならない）

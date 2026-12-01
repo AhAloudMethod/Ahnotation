@@ -268,6 +268,29 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.close();
   }
 
+  // ---- 4e. 軸の組 PANA：カスタムの SAM の絵・8方向ボタンは軸の名前を出す（専用の SAM・AffectRank は VA のまま） ----
+  {
+    const p = await open('custom');
+    await p.evaluate(() => AH._.setAxes('pana', true));
+    const samOf = () => p.evaluate(() => [...document.querySelectorAll('.samRow')].map(r => [r.querySelector('.samHead').textContent, ...[...r.querySelectorAll('.ends span')].map(s => s.textContent)]));
+    await p.selectOption('.cfg > select', 'sam'); await p.waitForTimeout(150);
+    const sam = await samOf();
+    await p.selectOption('.cfg > select', 'affectrank'); await p.waitForTimeout(150);
+    const rk = await p.evaluate(() => [...document.querySelectorAll('.arBtn')].map(b => b.title));
+    await p.evaluate(() => AH.seekTo(3)); await p.waitForTimeout(100);
+    await p.keyboard.press('Numpad9');
+    const ev = await p.evaluate(() => AH.S.data.events.map(e => [e.label, e.dv, e.da]));
+    await p.selectOption('#mode', 'sam'); await p.waitForTimeout(150);
+    const samVa = await samOf();
+    await p.selectOption('#mode', 'affectrank'); await p.waitForTimeout(150);
+    const rkVa = await p.evaluate(() => [...document.querySelectorAll('.arBtn')].map(b => b.title));
+    await p.evaluate(() => AH._.setAxes('va', true));
+    check('PANA：カスタムの SAM の行は軸の名前と両端', JSON.stringify(sam) === '[["ポジティブ","ポジティブ低","ポジティブ高"],["ネガティブ","ネガティブ低","ネガティブ高"]]', JSON.stringify(sam));
+    check('PANA：カスタムの 8 方向ボタンは軸の両端の語（縦・横の順）で、方向は変わらない', rk[0] === 'ネガティブ高' && rk[1] === 'ネガティブ高・ポジティブ高' && rk[4] === 'ネガティブ低' && JSON.stringify(ev) === '[["ネガティブ高・ポジティブ高",1,1]]', JSON.stringify({ rk, ev }));
+    check('PANA でも専用の SAM・AffectRank は VA の語のまま', JSON.stringify(samVa) === '[["快度","不快","快"],["覚醒度","眠気","覚醒"]]' && rkVa.join() === '覚醒,覚醒・快,快,非覚醒・快,非覚醒,非覚醒・不快,不快,覚醒・不快', JSON.stringify({ samVa, rkVa }));
+    await p.close();
+  }
+
   // ---- 4d. テンキーのプリセット：数字キーの変化点と操作ログ（input・input_same）が専用のテンキーと同じ ----
   {
     const run = async (mode, preset) => {
