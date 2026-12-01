@@ -50,7 +50,7 @@ const GOOD = makeFolder('survey_good', {
   'experiment.json': {
     name: 'svtest',
     survey: [{ form: 'surveys/post.json', label: '事後アンケートに答える' }, { builtin: 'raw-tlx' }],
-    finalSurvey: [{ builtin: 'nasa-tlx', id: 'tlx_final' }, 'https://survey.test/final?pid={pid}'],
+    finalSurvey: [{ builtin: 'nasa-tlx', id: 'tlx_final' }, 'https://survey.test/final?pid={pid}&n={name}&t={trial}&c={condition}'],
     participants: { P01: [{ mode: 'excel', video: 'a.mp4' }, { mode: 'excel', video: 'b.mp4' }], P02: [{ mode: 'excel', video: 'b.mp4', survey: [{ builtin: 'sus', target: '評価方式' }] }, { mode: 'excel', video: 'a.mp4' }] },
   },
   'setup.json': SETUP,
@@ -225,7 +225,7 @@ const BADFORM = makeFolder('survey_bad', {
   check('URL のアンケートが残るうちは zip を書き出さない', JSON.stringify(names()) === '["P01_t01_a_excel.zip"]', JSON.stringify(names()));
   const [pop] = await Promise.all([ctx.waitForEvent('page'), p.click('#expSurvey4')]);
   await pop.waitForLoadState();
-  check('URL のアンケートは今までどおり別のタブで開く', pop.url() === 'https://survey.test/final?pid=P01', pop.url());
+  check('URL のアンケートは今までどおり別のタブで開く（finalSurvey は実験全体のものなので，{pid}・{name} だけを置き換え，試行の値は空にする）', pop.url() === 'https://survey.test/final?pid=P01&n=svtest&t=&c=', pop.url());
   await pop.close();
   await p.waitForTimeout(400);
   check('すべて済んだら最後の試行の zip を書き出し、終わりの案内を出す', names().includes('P01_t02_b_excel.zip') && (await vis('#expSum')), JSON.stringify(names()));

@@ -617,19 +617,20 @@
   // アンケートの一覧 [{ url, label } か { form, builtin, id, label }]：試行の survey（false なら無し）、なければ全体の survey（練習の試行には使わない）。
   // final なら、実験の後に 1 回だけ答える finalSurvey を後ろに足す。
   // どちらも URL の文字列か、URL の文字列・{ url, label }・{ form, label }・{ builtin, label } の配列。URL の {pid} などを試行の値に置き換える。
+  // finalSurvey は実験全体のアンケートなので {pid} と {name} だけを置き換え、試行の値（{trial}・{condition} など）は空にする（exp-check が警告する）。
   // form（実験フォルダの定義）と builtin（同梱の雛形）は画面の中で出す（core/survey.js）。id は回答の表の survey 列（無ければ定義のファイル名か雛形の名前）
   function surveys(i, final) {
     const t = X.trials[i];
     const val = { pid: X.pid, trial: i + 1, mode: t.mode, condition: cond(t), video: vidName(t), practice: t.practice ? 1 : 0, name: X.cfg.name };
-    const fill = u => u.replace(/\{(pid|trial|mode|condition|video|practice|name)\}/g, (_m, k) => encodeURIComponent(val[k]));
-    const item = s => {
-      if (typeof s === 'string') return { url: fill(s) };
-      if (s.url != null) return { url: fill(s.url), label: s.label };
+    const fill = (u, whole) => u.replace(/\{(pid|trial|mode|condition|video|practice|name)\}/g, (_m, k) => (whole && k !== 'pid' && k !== 'name' ? '' : encodeURIComponent(val[k])));
+    const item = (s, whole) => {
+      if (typeof s === 'string') return { url: fill(s, whole) };
+      if (s.url != null) return { url: fill(s.url, whole), label: s.label };
       if (s.form != null) return { form: (X.cfg._forms || new Map()).get(s.form), id: s.id || s.form.split('/').pop().replace(/\.json$/i, ''), label: s.label };
       return { builtin: s.builtin, id: s.id || s.builtin, label: s.label, target: s.target };
     };
-    const list = tpl => !tpl ? [] : (Array.isArray(tpl) ? tpl : [tpl]).map(item);
-    return [...list(t.survey !== undefined ? t.survey : t.practice ? null : X.cfg.survey), ...(final ? list(X.cfg.finalSurvey) : [])];
+    const list = (tpl, whole) => !tpl ? [] : (Array.isArray(tpl) ? tpl : [tpl]).map(s => item(s, whole));
+    return [...list(t.survey !== undefined ? t.survey : t.practice ? null : X.cfg.survey), ...(final ? list(X.cfg.finalSurvey, true) : [])];
   }
   const inPage = s => s.url == null;
   // 経過時間：操作ログの最後の task_start から。途中で抜けて再開した試行は、操作ログの経過時間と同じく続きから数える（要約の task_ms と合う）

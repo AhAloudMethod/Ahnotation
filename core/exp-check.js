@@ -129,6 +129,13 @@
       else for (const m of Object.keys(cfg.conditions)) if (!env.modes.includes(m)) errors.push(`conditions：方式「${m}」はありません`);
     }
     chkSet(cfg.settings, 'setup.json'); chkRange(cfg.range, '全体の range'); chkSurvey(cfg.survey, '全体'); chkSurvey(cfg.finalSurvey, '全体', 'finalSurvey');
+    // アンケートの URL（文字列か { url }）の一覧
+    const surveyUrls = v => (v == null || v === false ? [] : [v].flat()).map(u => (typeof u === 'string' ? u : isObj(u) && typeof u.url === 'string' ? u.url : '')).filter(Boolean);
+    // finalSurvey は実験全体のアンケートなので、置き換えるのは {pid} と {name} だけ。試行の値の置き換えは空になる（core/experiment.js の surveys）
+    {
+      const vs = [...new Set(surveyUrls(cfg.finalSurvey).flatMap(u => u.match(/\{(trial|mode|condition|video|practice)\}/g) || []))];
+      if (vs.length) warnings.push(`全体：finalSurvey の URL の ${vs.join('・')} は使えません。finalSurvey は実験全体のアンケートなので、置き換えるのは {pid} と {name} だけです（ほかは空になります）`);
+    }
     const videos = isObj(cfg.videos) ? cfg.videos : {};
     for (const [v, r] of Object.entries(videos)) {
       chkRange(r, `動画「${v}」の評価区間`);
@@ -168,9 +175,10 @@
       });
     }
     // アンケートの URL に {condition} があるのに、条件名の無い本番の試行があると、その欄は空になる
-    const usesCond = [cfg.survey].flat().some(u => String((typeof u === 'string' ? u : isObj(u) ? u.url : '') || '').includes('{condition}'));
-    if (usesCond) {
-      const miss = Object.entries(ps).flatMap(([pid, ts]) => (Array.isArray(ts) ? ts : []).map((t, k) => (isObj(t) && !t.practice && !conditionFor(cfg, t) ? `${pid} の ${k + 1} 番目` : null)).filter(Boolean));
+    // 試行ごとの survey があればそれを、無ければ全体の survey を見る（core/experiment.js の surveys と同じ選び方。全体の survey は練習に使わない）
+    const usesCond = t => surveyUrls(t.survey !== undefined ? t.survey : t.practice ? null : cfg.survey).some(u => u.includes('{condition}'));
+    {
+      const miss = Object.entries(ps).flatMap(([pid, ts]) => (Array.isArray(ts) ? ts : []).map((t, k) => (isObj(t) && !t.practice && usesCond(t) && !conditionFor(cfg, t) ? `${pid} の ${k + 1} 番目` : null)).filter(Boolean));
       if (miss.length) warnings.push(`アンケートの URL に {condition} がありますが、条件名の無い本番の試行があります（${miss.slice(0, 5).join('、')}${miss.length > 5 ? ` ほか ${miss.length - 5} 件` : ''}）。conditions か試行の condition を書いてください`);
     }
     for (const v of noRange) errors.push(`動画「${v}」の評価区間がありません（通常の画面で評価区間を合わせ、setup.json を書き出し直してください）`);

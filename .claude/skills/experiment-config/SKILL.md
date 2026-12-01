@@ -96,7 +96,7 @@ README・`core/`・`collect-tools.zip` などは，リポジトリの中で使�
 - `range`：評価区間は `setup.json` の `videos` に任せて書かない．同じ動画を試行によって違う区間で評価するときだけ，試行の `range`（`start`，`end`，`bin`，`label`）に書く（`videos` より優先する）．
 - `conditions`・`condition`：実験中にヘッダーの進行（「2 / 4　練習」）の後ろと開始の覆いに出す条件名．全体の `conditions` は方式 id から条件名への対応で，同じ方式の試行に共通の名前を付ける．同じ方式で `options` を変えて別の条件にするとき（カスタムの設計違いなど）は，試行の `condition` に書く（`conditions` より優先する）．どちらも無い試行には何も出さない．参加者に見えるので，条件を推測させたくなければ「条件A」のような中立の名前にする．
 - `survey`：完了の後に開くアンケートの URL．`{pid}`，`{trial}`，`{mode}`，`{condition}`，`{video}`，`{practice}`，`{name}` を置き換える．全体の値は本番の試行だけに使う．試行に書けば練習でも使い，`false` ならその試行では出さない．2 つ以上なら配列で書き，要素は URL の文字列か `{ "url": …, "label": … }`（`label` はボタンの文言）．実験者が終えた試行をやり直すと，完了の後にその試行のアンケートがもう一度出る（同じ参加者・試行の回答が 2 つ届く．後の回答を使う）．
-- `finalSurvey`：最後の試行を終えた後に 1 回だけ開くアンケート（実験全体の感想など）．全体にだけ書く．形は `survey` と同じで，最後の試行のアンケートの後ろにボタンを並べる．置き換えは `{pid}` と `{name}` を使う．
+- `finalSurvey`：最後の試行を終えた後に 1 回だけ開くアンケート（実験全体の感想など）．全体にだけ書く．形は `survey` と同じで，最後の試行のアンケートの後ろにボタンを並べる．置き換えは `{pid}` と `{name}` だけを使う（試行の値の `{trial}`・`{condition}` などは空になり，検査で警告する）．
 - `options`：方式の設定．方式の既定値に重ねる．主なものを下の一覧に示す．
 
 ## 録画の試行
@@ -167,7 +167,7 @@ id は `modes/` のファイル名である．一覧が古い可能性がある�
 
    例：`…/viewform?usp=pp_url&entry.111111=PID&entry.222222=COND` → `…/viewform?usp=pp_url&entry.111111={pid}&entry.222222={condition}`（`entry.` の後ろの番号はフォームごとに違う）
 3. `{pid}` が無い URL は検査で警告になる．外部のサイト（NASA-TLX など）で事前入力ができないものは，警告が残ることを報告で伝える．
-4. `finalSurvey` で使える置き換えは `{pid}` と `{name}` だけである（実験全体の 1 回なので，条件は無い）．
+4. `finalSurvey` で使える置き換えは `{pid}` と `{name}` だけである（実験全体の 1 回なので，条件は無い）．ほかの置き換えは空になり，検査で警告する．
 5. もしNASA-TLX をアンケートに使うときは，結果の保存に気をつける．公開されている HTML 版の NASA-TLX には，結果を画面に出すだけでファイルに保存しないものがある．
    - 結果を CSV で保存する同梱の版（リポジトリの `tlx/nasatlx-ja.html`）を，GitHub Pages の URL で開く．参加者・試行・条件・実験名を URL の後ろで渡す．
      `{ "url": "https://ahaloudmethod.github.io/Ahnotation/tlx/nasatlx-ja.html?pid={pid}&trial={trial}&cond={condition}&name={name}", "label": "NASA-TLX" }`
