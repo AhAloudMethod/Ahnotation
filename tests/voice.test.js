@@ -103,6 +103,18 @@ const FAKE = () => {
     await p.close();
   }
 
+  // 4b. カスタムの次元を 1 軸にしたときはその軸だけに入る。2軸の方式は options に axis があっても両方に入る
+  {
+    const p = await open('custom');
+    const one = await p.evaluate(() => { AH.setOption('dims', 'a'); AH._.applyVoice({ v: 7, a: 3 }, 1, 'x'); return [AH.S.data.points.v.length, AH.valueAt('a', 1.01)]; });
+    check('カスタムの1軸（覚醒度のみ）は覚醒度だけに入る', one.join() === '1,3', one.join());
+    await p.close();
+    const q = await open('emujoy');
+    const two = await q.evaluate(() => { AH.S.meta.options.axis = 'a'; AH._.applyVoice({ v: 7, a: 3 }, 1, 'x'); return [AH.valueAt('v', 1.01), AH.valueAt('a', 1.01)]; });
+    check('2軸の方式は options に axis があっても両方に入る', two.join() === '7,3', two.join());
+    await q.close();
+  }
+
   // 5. 上下限のない方式（RankTrace）は入れない。音声をオフにすると聞き取らない
   {
     const p = await open('ranktrace');
