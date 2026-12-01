@@ -28,7 +28,7 @@ Claude Code を `ahnotation` フォルダで起動して頼むと，内容に合
 | `experiment-script-designer` | 「設計者側の実験説明を書いて」 | 設計者（プレイ動画を見てステージを直す人）に読み上げる台本を書く．思考発話を含む |
 | `krippendorff-alpha` | 「一致度を出して」「この実験ならどう分析すればいい？」 | 実験の設計を読んで α のまとめ方・尺度・信頼区間を勧め，参加者ごとの zip から分析者間の一致度（Krippendorff の α）を出して読み方と方法の節の下書きを返す |
 
-ウェブ版・デスクトップ版の Claude（claude.ai）で使うときは，[`.claude/skills/claude-web-zip/`](.claude/skills/claude-web-zip/) の zip を 1 つずつ Skill としてアップロードする．claude.ai ではこのリポジトリを読めないので，skill が読むものを zip に同梱してある．台本の skill と `ahnotation-guide` には共通のテンプレート（`experiment-script-common`）を，`ahnotation-guide`・`experiment-config`・`krippendorff-alpha` には README・`index.html`・`core/` などを `ahnotation/` として入れてある．
+ウェブ版・デスクトップ版の Claude（claude.ai）で使うときは，[`.claude/skills/claude-web-zip/`](.claude/skills/claude-web-zip/) の zip を 1 つずつ Skill としてアップロードする．claude.ai ではこのリポジトリを読めないので，skill が読むものを zip に同梱してある．台本の skill と `ahnotation-guide` には共通のテンプレート（`experiment-script-common`）を，`ahnotation-guide`・`experiment-config`・`experiment-survey`・`krippendorff-alpha` には README・`index.html`・`core/` などを `ahnotation/` として入れてある．
 
 `.claude/skills/` の skill か，同梱しているリポジトリのファイルを直したら，`npm run build-skill-zips` で zip を作り直してコミットする．作り直さないと，ウェブ版だけ古いままになる．
 
@@ -143,6 +143,14 @@ tests/                自動テスト（Playwright で Edge を動かす）
 | `writeAxes()` / `sample()` | 連続方式 | 書き込む軸（`['v','a']` など）／今の入力値 `{ v, a }` |
 | `tick(dt)` / `animate` | | 毎フレームの処理／毎フレーム再描画するか |
 | `onKey(e)` / `onKeyUp(e)` / `onBlur()` / `onArm(on)` | | キー（処理したら true を返す），フォーカスが外れたとき，記録オン／オフのとき |
+| `vaOnly` / `axesOnly` | | 評価の軸の組を方式が決める．`vaOnly: true` は絵や感情語が VA 前提なので軸の組にかかわらず VA（SAM・Affect Grid など），`axesOnly` は軸の組の id（PANAS の `'pana'`）（`core/axes.js`） |
+| `decimals` | | 小数の値を何桁で丸めるか．`1` なら小数第 1 位まで（Excel），ほかは第 2 位まで．評価グラフでの編集に効く |
+| `derivedCells` | | 区間の値をほかの回答から作る（PANAS）．声の入力と評価グラフでは値を置けない（グラフを押すとシークになる）．読み込みでは `_bins.csv` の値を使わない |
+| `graphScale()` / `graphCell(ax, s)` | | 評価グラフの軸を方式が決めるときの `{ lo, hi, mid, tag }`（`null` なら 1〜9）／区間 s の値を別に持つときの表示値（PANAS の合計） |
+| `filledCount(ax)` | | 実験の要約の `filled_v`・`filled_a`（値を入れた区間の数）を方式が数えるとき（PANAS は全項目に答えた区間と発声なしの区間） |
+| `extraCsv()` | | 追加で書き出す表 `[{ suffix, header, rows }]`（PANAS の `_panas.csv`）．列名は軸の組に合わせて置き換える |
+| `selfCuts()` / `cutsMode()` / `graphCuts` | | 区切りの扱い（Excel）．`selfCuts()` が true なら実験モードでも参加者が区切れる，`cutsMode()` は `'fixed'`・`'sec1'`・`'self'`（実験モードで評価区間を当てるときに使い，`'sec1'` は 1 秒ごと），`graphCuts` が true なら評価グラフの右クリックと C キーで区切りを編集する |
+| `curve` と `curveTool()`・`curveShape()`・`curveAxes()`・`curveTarget()`・`curveSelect(s)`・`curveKey(e)` | | 区間内で変化（`core/curve.js`．カスタム）．`curve` が true なら使う．描く道具（`'draw'`・`'template'`），テンプレートの形，対象の軸，パネルのボタンの対象の区間（評価グラフに示す）とその選択，ボタンのショートカットキー（処理したら true） |
 
 値の書き込みには次の関数を使う．使い方は既存の方式を参照してほしい．
 
@@ -956,7 +964,7 @@ exp2/
 - 8 方向ボタン：変化を感じたときだけ方向を選ぶ．AffectRank と同じ相対イベントモデルで，書き出しは `_ranks.csv` になる．
 - 軌跡（フィードバック）は，実際に評価した範囲だけを描く．書き込み中はその書き始めから，再生だけのときは最初に記録した時刻から描く．書き始める前の値（初期値の 5・5 など）からは線を引かない．
 
-プリセット（EMuJoy，FEELTRACE，RCEA，DARMA，FullThrottle，CARMA，RankTrace，テンキー，Excel，Affect Grid，SAM，AffectRank に当たる組み合わせ）を読み込み，そこから 1 軸だけ変えることもできる．専用の方式にあってカスタム方式に入れていないものは，FEELTRACE の感情語，RCEA の動画上のジョイスティック，HaloLight の円，RankTrace の軌跡全体の表示である．
+プリセット（EMuJoy，FEELTRACE，RCEA，DARMA，FullThrottle，CARMA，RankTrace，テンキー，Excel，Affect Grid，SAM，AffectRank に当たる組み合わせ）を読み込み，そこから 1 軸だけ変えることもできる．専用の方式にあってカスタム方式に入れていないものは，FEELTRACE の感情語，RCEA の「離すと中心へ」の操作方式，HaloLight の円，RankTrace の軌跡全体の表示である．
 
 ## 未決事項
 
