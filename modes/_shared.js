@@ -94,6 +94,49 @@
     for (let k = 1.5; k <= 8.5; k++) { g.moveTo(x - w / 2, Y(k)); g.lineTo(x + w / 2, Y(k)); }
     g.stroke(); g.restore();
   }
+  // 9×9 グリッド（Affect Grid・カスタムのグリッド）の入力の手応え：マウスが乗っているマスの枠、押したマスが一瞬明るくなる、
+  // 縦横の数字 1〜9（下＝快度、左＝覚醒度。今の値の数字は色付きの太字）。光るのは options.flash＝false（experiment.json）で消せる。
+  // pad はグリッドの外周（関数）。マスと線を描いた後に draw を呼ぶ
+  function gridFx(c, pad) {
+    const MS = 300;
+    let hover = null, flash = null;
+    const s9 = () => (c.clientWidth - pad() * 2) / 9;
+    const cellAt = e => {
+      const r = c.getBoundingClientRect(), s = s9(), P = pad();
+      const i = Math.floor((e.clientX - r.left - P) / s), j = Math.floor((e.clientY - r.top - P) / s);
+      return i < 0 || i > 8 || j < 0 || j > 8 ? null : [i, j];
+    };
+    const same = (a, b) => (a && a.join()) === (b && b.join());
+    c.addEventListener('pointermove', e => { const ij = cellAt(e); if (!same(ij, hover)) { hover = ij; AH.refresh(); } });
+    c.addEventListener('pointerleave', () => { if (hover) { hover = null; AH.refresh(); } });
+    function step() {
+      AH.refresh();
+      if (!flash) return;
+      if (performance.now() - flash.at < MS) requestAnimationFrame(step); else { flash = null; AH.refresh(); }
+    }
+    function hit(e) {
+      if (opts().flash === false) return;
+      const ij = cellAt(e); if (!ij) return;
+      flash = { i: ij[0], j: ij[1], at: performance.now() }; requestAnimationFrame(step);
+    }
+    function draw(g, cv, ca) {
+      const P = pad(), s = s9(), B = c.clientWidth - P, val = AH.css('--val');
+      const rv = cv == null ? null : Math.round(cv), ra = ca == null ? null : Math.round(ca);
+      if (hover) { g.strokeStyle = val; g.lineWidth = 2; g.strokeRect(P + hover[0] * s + 1, P + hover[1] * s + 1, s - 2, s - 2); }
+      // 押したマスが一瞬明るくなって戻る（今の値のマスなら白く、次の区間へ移っていれば値の色で薄く）
+      if (flash) {
+        const k = Math.min(1, (performance.now() - flash.at) / MS), on = rv === flash.i + 1 && ra === 9 - flash.j;
+        g.save(); g.globalAlpha = (on ? 0.45 : 0.35) * (1 - k); g.fillStyle = on ? '#fff' : val;
+        g.fillRect(P + flash.i * s + 1, P + flash.j * s + 1, s - 2, s - 2); g.restore();
+      }
+      g.save(); g.textBaseline = 'middle';
+      const num = (k, on, x, y) => { g.fillStyle = on ? val : AH.css('--ink'); g.font = `${on ? '700 ' : ''}13px system-ui, sans-serif`; g.fillText(String(k), x, y); };
+      g.textAlign = 'center'; for (let k = 1; k <= 9; k++) num(k, rv === k, P + (k - 0.5) * s, B + 10);
+      g.textAlign = 'right'; for (let k = 1; k <= 9; k++) num(k, ra === k, P - 6, P + (9 - k + 0.5) * s);
+      g.restore();
+    }
+    return { cellAt, hit, draw };
+  }
   function drawSquareFrame(g, c, pad, labels = true) {
     const w = c.clientWidth, q = square(c, pad);
     g.clearRect(0, 0, w, w);
@@ -535,7 +578,7 @@
   }
 
   AH.ui = {
-    opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindHold, planeCanvas, drawSquareFrame, gridCircle, gridBar, trail,
+    opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindHold, planeCanvas, drawSquareFrame, gridCircle, gridBar, gridFx, trail,
     secStrip, lockNote, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, dead, stick, sliders, passSelector, rankPad,
   };
 })();

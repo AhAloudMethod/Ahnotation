@@ -1,7 +1,7 @@
 // カスタム：設計軸を自由に組み合わせる（先行研究にない組み合わせも作れる）
 (() => {
   const { S, pen, video } = AH;
-  const { opts, live, follower, h, stored, nowRow, armHint, squareVal, circleVal, drawSquareFrame, gridCircle, gridBar, trail, secStrip, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
+  const { opts, live, follower, h, stored, nowRow, armHint, squareVal, circleVal, drawSquareFrame, gridCircle, gridBar, gridFx, trail, secStrip, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
   const o = () => opts();
   const follow = follower();
   // インタフェース（rep）。grid・sam・buttons は1〜9の整数だけ、rank8 は変化の方向（相対イベント）
@@ -131,7 +131,8 @@
   const joyMode = () => !pointType() && (o().rep === 'plane' || o().rep === 'circle') && (o().input === 'gamepad' || (o().input === 'mouse' && stk().on()));
   const slDev = () => o().rep === 'sliders' && o().time === 'cont' && !rel() && sl.on();
   const slIdx = ax => (act().length === 1 ? 0 : ax === 'v' ? 0 : 1);
-  let c = null, g = null, rows = null, strip = null, note = null, table = null, memo = null, nvSync = null; const PAD = 26;
+  let c = null, g = null, rows = null, strip = null, note = null, table = null, memo = null, nvSync = null;
+  let PAD = 26, fx = null;   // グリッドは数字（1〜9）を置くので外周を広げる（mount で決める）。fx：グリッドの入力の手応え（modes/_shared.js の gridFx。options.flash＝false で光らせない）
 
   function writeMode() {
     if (rank() || curve() || pointType()) return null;   // 区間内で変化はグラフだけで入れる
@@ -240,6 +241,7 @@
         if (o().input !== 'mouse') { armHint('この組み合わせはキーボード／ゲームパッドで操作します'); return; }
         c.setPointerCapture(e.pointerId); dragAxis = ax; AH.penDown({ ...stored(video.currentTime), [ax]: val }); return;
       }
+      if (fx) fx.hit(e);
       if (pointType()) { pointAction(valFrom(e)); return; }
       if (o().input !== 'mouse') { armHint('この組み合わせはキーボード／ゲームパッドで操作します'); return; }
       c.setPointerCapture(e.pointerId); AH.penDown(valFrom(e));
@@ -305,9 +307,10 @@
         if (cv.v != null && cv.a != null && Math.round(cv.v) === i + 1 && Math.round(cv.a) === 9 - j) { g.fillStyle = AH.css('--val'); g.fillRect(PAD + i * s9, PAD + j * s9, s9, s9); }
         g.strokeStyle = AH.css('--line'); g.lineWidth = (i === 4 || j === 4) ? 1.6 : 1; g.strokeRect(PAD + i * s9, PAD + j * s9, s9, s9);
       }
+      if (fx) fx.draw(g, cv.v, cv.a);   // マウスが乗っているマス・押したマスの光り・数字
       g.fillStyle = AH.css('--muted'); g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
       const V = AH.ax('v'), A = AH.ax('a');
-      g.fillText(A.hi, w / 2, PAD - 8); g.fillText(A.lo, w / 2, w - PAD + 16); g.textAlign = 'left'; g.fillText(V.lo, PAD, w - PAD + 16); g.textAlign = 'right'; g.fillText(V.hi, w - PAD, w - PAD + 16); g.textAlign = 'left';
+      g.fillText(A.hi, w / 2, PAD - 8); g.fillText(A.lo, w / 2, w - PAD + 32); g.textAlign = 'left'; g.fillText(V.lo, PAD, w - PAD + 32); g.textAlign = 'right'; g.fillText(V.hi, w - PAD, w - PAD + 32); g.textAlign = 'left';
       return;
     } else { const q = drawSquareFrame(g, c, PAD); X = q.X; Y = q.Y; }
     if (cv.v == null || cv.a == null) return;
@@ -386,6 +389,7 @@
       } else {
         c = h('canvas', { class: o().rep === 'sliders' ? 'bars' : 'plane', 'aria-label': REPS[o().rep] });
         box.appendChild(c); bindCanvas();
+        PAD = o().rep === 'grid' ? 46 : 26; fx = o().rep === 'grid' ? gridFx(c, () => PAD) : null;
       }
       panel.appendChild(box);
       const nr = nowRow(box); this._now = nr;
