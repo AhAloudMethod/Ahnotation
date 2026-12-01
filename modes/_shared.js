@@ -3,8 +3,6 @@
 (() => {
   const { S, pen, video } = AH;
   const opts = () => S.meta.options;
-  // 操作が値に反映される状態か：記録オン、または動画を開く前の練習中
-  const live = () => S.armed || !AH.hasVideo();
   // 記録オフの操作面（スライダー・レバー・RankTrace）：記録オフでも自由に動かせる。
   // 触っていない間は、動画の時刻が動くと記録済みの値に追従する（follow() が true＝追従すべき）。
   // 記録オフで一度操作したら（follow.touch()）その位置に留まり、シークするか記録オフに戻したときに追従を再開する
@@ -366,8 +364,8 @@
             // R：入れているセルの区間を始めから終わりまで再生して止める（聴いてから入力がオフでも。セルに R は入らない）
             if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); AH._.listenPlaySec(s); return; }
             if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); AH._.frameStep(e.key === 'ArrowLeft' ? -1 : 1); return; }   // Ctrl+←→：1 フレーム移動
-            if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); AH._.cutNow(); return; }
-            if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); AH._.setVoicedShown(!AH._.voicedShown(), 'key'); return; }   // 発声の区間の表示   // 今の時間で区切る（区切れるときだけ）
+            if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); AH._.cutNow(); return; }   // 今の時間で区切る（区切れるときだけ）
+            if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); AH._.setVoicedShown(!AH._.voicedShown(), 'key'); return; }   // 発声の区間の表示
             if (curve && AH._.M && AH._.M.curveKey && AH._.M.curveKey(e)) { e.preventDefault(); return; }   // 区間内で変化のボタンのショートカットキー（modes/custom.js）
             if (!move) return;
             e.preventDefault();
@@ -571,7 +569,6 @@
       any() { return held.size > 0; }, clear() { held.clear(); },
     };
   }
-  const dead = x => (Math.abs(x) < 0.08 ? 0 : x);
 
   // ---------- ゲームパッド（機器との約束は core/gamepad.js と README） ----------
   // ジョイスティック：位置がそのまま値（v = 5 + x*4、a = 5 + y*4。circle なら円の外は円周に吸着）。
@@ -686,7 +683,7 @@
   }
 
   AH.ui = {
-    opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindDrag, bindHold, planeCanvas, drawSquareFrame, circleGeom, drawCircleFrame, strength, posColor, ringOf, showRing, drawTrailLine, gridCircle, gridBar, GRID_PAD, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
-    secStrip, lockNote, placeNow, nineRow, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, dead, stick, sliders, passSelector, flashHit, recentEvents, rankPad,
+    opts, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindDrag, bindHold, planeCanvas, drawSquareFrame, circleGeom, drawCircleFrame, strength, posColor, ringOf, showRing, drawTrailLine, gridCircle, gridBar, GRID_PAD, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
+    secStrip, lockNote, placeNow, nineRow, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, stick, sliders, passSelector, flashHit, recentEvents, rankPad,
   };
 })();
