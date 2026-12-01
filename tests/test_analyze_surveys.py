@@ -158,3 +158,23 @@ def test_sus_from_url_csv(tmp_path):
     assert len(sus) == 12 and (sus['sus_score'] == 85).all() and (sus['survey'] == 'sus（URL）').all()
     assert sum('sus_score（99' in n for n in notes.items) == 6
     assert 'sus.csv' in (out / 'report.txt').read_text(encoding='utf-8-sig')
+
+
+def test_final_survey_kept_apart(tmp_path):
+    """finalSurvey（実験の後の 1 回）の回答は最後の試行の行に入るが，条件ごとの比較から外し，実験全体の回答として別に出す．"""
+    rows = dataset()
+    for i in range(6):
+        fin = tlx_rows(f'P0{i + 1}', '8', 'CARMA・覚醒度', 50 + i, variant='weighted')   # 最後の試行の行に入る
+        rows += [r[:7] + ['tlx_final'] + r[8:] for r in fin]
+    exp = write(tmp_path, rows)
+    (exp / 'experiment.json').write_text('{"name": "x", "survey": [{"builtin": "raw-tlx"}], "finalSurvey": [{"builtin": "nasa-tlx", "id": "tlx_final"}], "participants": {}}', encoding='utf-8-sig')
+    out, notes = az.run(exp, ['tlx'], GROUPS, ['Excel', 'DARMA', 'CARMA'], None)
+    tlx = pd.read_csv(out / 'tlx_items.csv', encoding='utf-8-sig')
+    assert 'tlx_final' not in set(tlx['survey'])
+    carma = tlx[tlx['group'] == 'CARMA'].sort_values('participant')
+    assert list(carma['raw_tlx']) == [35 + 30 + i for i in range(6)]   # 条件の回答のまま（実験後の TLX に置き換わらない）
+    assert not any('tlx_final' in n for n in notes.items if '回答が' in n)
+    fin = pd.read_csv(out / 'tlx_final.csv', encoding='utf-8-sig')
+    assert len(fin) == 6 and list(fin['raw_tlx']) == [35 + 50 + i for i in range(6)] and 'condition' not in fin.columns
+    rep = (out / 'report.txt').read_text(encoding='utf-8-sig')
+    assert '実験全体' in rep and 'tlx_final' in rep

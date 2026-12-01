@@ -11,6 +11,8 @@ SUS と NASA-TLX は --scales で片方だけを分析できる．
   tests.csv                     Friedman 検定（Kendall の W）と，事後の Wilcoxon 符号順位検定（Holm 補正，効果量 r）
   <尺度>.png                    条件ごとの箱ひげ図に参加者ごとの点と線を重ねた図
   report.txt                    結果の要約と警告
+  sus_final.csv・tlx_final.csv  実験の後に 1 回だけ答えたアンケート（experiment.json の finalSurvey）の回答．1 行 1 参加者．
+                                最後の試行の行に入っているが，条件の回答ではないので条件ごとの比較から外す
 
 5_アンケートを分析する.bat は，表をまとめ直してから，実験フォルダを渡してこれを動かし，結果のフォルダを開く（--open）．
 
@@ -174,6 +176,53 @@ def load_tlx(survey: pd.DataFrame | None, tlx_csv: pd.DataFrame | None) -> pd.Da
     return df.drop(columns=['overall'])
 
 
+# ---------- finalSurvey を分ける ----------
+
+def survey_ids(items) -> list[str]:
+    """experiment.json の survey・finalSurvey の要素から，回答の survey 列に入る id を出す（core/experiment.js の surveys と同じ決め方）．
+    URL のアンケートは survey.csv に入らないので除く．"""
+    ids = []
+    for it in items if isinstance(items, list) else [items]:
+        if not isinstance(it, dict):
+            continue
+        if it.get('form') is not None:
+            ids.append(it.get('id') or re.sub(r'\.json$', '', str(it['form']).split('/')[-1], flags=re.I))
+        elif it.get('builtin') is not None:
+            ids.append(it.get('id') or it['builtin'])
+    return ids
+
+
+def final_ids(target: Path, notes: Notes) -> set[str]:
+    """実験フォルダの experiment.json から，finalSurvey の回答の survey 列の id を出す．試行のアンケートと同じ id は区別できないので警告して除く．"""
+    root = target if target.is_dir() else target.parent.parent.parent   # survey.csv は <実験フォルダ>/データ/全員分/ にある
+    path = root / 'experiment.json'
+    if not path.is_file():
+        return set()
+    try:
+        cfg = json.loads(path.read_text(encoding='utf-8-sig'))
+    except json.JSONDecodeError:
+        return set()
+    if not isinstance(cfg, dict):
+        return set()
+    final = set(survey_ids(cfg.get('finalSurvey')))
+    trial = set(survey_ids(cfg.get('survey')))
+    for ts in (cfg.get('participants') or {}).values() if isinstance(cfg.get('participants'), dict) else []:
+        for t in ts if isinstance(ts, list) else []:
+            if isinstance(t, dict) and t.get('survey') not in (None, False):
+                trial |= set(survey_ids(t['survey']))
+    for i in sorted(final & trial):
+        notes.add(f'finalSurvey と試行のアンケートが同じ id（{i}）なので，実験の後の回答を区別できません．条件の回答として扱います（finalSurvey に別の id を付けてください）')
+    return final - trial
+
+
+def split_final(df: pd.DataFrame, ids: set[str]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """finalSurvey の回答（survey 列が ids のもの）を分ける．(条件の回答, 実験全体の回答)．"""
+    if df.empty or not ids:
+        return df, pd.DataFrame()
+    is_final = df['survey'].isin(ids)
+    return df[~is_final], df[is_final].drop(columns=['trial', 'condition'])
+
+
 # ---------- 条件をまとめる ----------
 
 def apply_groups(df: pd.DataFrame, groups: dict[str, str], scale: str, notes: Notes) -> pd.DataFrame:
@@ -314,13 +363,22 @@ def run(target: Path, scales: list[str], groups: dict[str, str], order: list[str
     tlx_csv = read_csv(tlx_path) if tlx_path else None
     sus_csv = read_csv(sus_path) if sus_path else None
 
+    fids = final_ids(target, notes)
     tables: dict[str, pd.DataFrame] = {}
+    finals: dict[str, pd.DataFrame] = {}   # finalSurvey（実験全体）の回答
+    loaded = {}
     if 'sus' in scales:
-        tables['sus'] = apply_groups(load_sus(survey, sus_csv, notes), groups, 'sus', notes)
+        loaded['sus'] = load_sus(survey, sus_csv, notes)
     if 'tlx' in scales:
-        tables['tlx'] = apply_groups(load_tlx(survey, tlx_csv), groups, 'tlx', notes)
+        loaded['tlx'] = load_tlx(survey, tlx_csv)
+    for s, df in loaded.items():
+        df, fin = split_final(df, fids)
+        if not fin.empty:
+            finals[s] = fin
+            notes.add(f'{s.upper()}：finalSurvey（{"・".join(sorted(set(fin["survey"])))}）の回答は実験全体の回答なので，条件ごとの比較から外し {s}_final.csv に出しました')
+        tables[s] = apply_groups(df, groups, s, notes)
     for s, t in tables.items():
-        if t.empty:
+        if t.empty and s not in finals:
             notes.add(f'{s.upper()} の回答がありません')
 
     if out.exists():
@@ -328,7 +386,14 @@ def run(target: Path, scales: list[str], groups: dict[str, str], order: list[str
     out.mkdir(parents=True)
     present = sorted({g for t in tables.values() if not t.empty for g in t['group']})
     gorder = group_order(present, order)
-    desc_rows, test_rows, wide_all = [], [], []
+    desc_rows, test_rows, wide_all, final_rows = [], [], [], []
+    for s, f in finals.items():
+        lead = ['participant', 'survey']
+        write_csv(f[lead + [c for c in f.columns if c not in lead]].sort_values(lead), out / f'{s}_final.csv')
+        for m in [m for m in MEASURES if m.scale == s]:
+            for sid, sub in f.groupby('survey'):
+                if sub[m.column].notna().any():
+                    final_rows.append({'measure': m.label, 'survey': sid, **describe(sub[m.column])})
     for s, t in tables.items():
         if t.empty:
             continue
@@ -354,11 +419,11 @@ def run(target: Path, scales: list[str], groups: dict[str, str], order: list[str
         write_csv(desc, out / 'descriptives.csv')
     if not tests.empty:
         write_csv(tests, out / 'tests.csv')
-    (out / 'report.txt').write_text(report(desc, tests, notes, survey_path, *(p for p in (tlx_path, sus_path) if p)), encoding='utf-8-sig')
+    (out / 'report.txt').write_text(report(desc, tests, notes, survey_path, *(p for p in (tlx_path, sus_path) if p), finals=pd.DataFrame(final_rows)), encoding='utf-8-sig')
     return out, notes
 
 
-def report(desc: pd.DataFrame, tests: pd.DataFrame, notes: Notes, survey_path, *more_paths) -> str:
+def report(desc: pd.DataFrame, tests: pd.DataFrame, notes: Notes, survey_path, *more_paths, finals: pd.DataFrame | None = None) -> str:
     lines = ['アンケートの分析', f'入力：{survey_path or "（survey.csv なし）"}' + ''.join(f'，{p}' for p in more_paths), '']
     for m in (desc['measure'].unique() if not desc.empty else []):
         lines.append(f'■ {m}')
@@ -372,6 +437,11 @@ def report(desc: pd.DataFrame, tests: pd.DataFrame, notes: Notes, survey_path, *
             else:
                 ph = f'，Holm 補正後 p = {fmt(r.p_holm)}' if not pd.isna(r.p_holm) else ''
                 lines.append(f'  Wilcoxon {r.pair}：W = {fmt(r.statistic)}，p = {fmt(r.p)}{ph}，r = {fmt(r.effect)}')
+        lines.append('')
+    if finals is not None and not finals.empty:
+        lines.append('■ 実験全体のアンケート（finalSurvey．条件ごとの比較には含めない）')
+        for _, r in finals.iterrows():
+            lines.append(f'  {r.measure}（{r.survey}）：n = {r.n}，平均 {fmt(r.get("mean"))}（SD {fmt(r.get("sd"))}），中央値 {fmt(r.get("median"))}（四分位 {fmt(r.get("q1"))}〜{fmt(r.get("q3"))}）')
         lines.append('')
     if notes.items:
         lines.append('■ 警告')
