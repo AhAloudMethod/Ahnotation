@@ -1,9 +1,8 @@
 // ---- Affect Grid（9×9） ----
 (() => {
   const { S } = AH;
-  const { h, toggle, planeCanvas, secStrip, setBoth, autoNext, lockNote, gridFx } = AH.ui;
+  const { h, toggle, planeCanvas, secStrip, setBoth, autoNext, lockNote, gridFx, GRID_PAD: PAD } = AH.ui;
   let c, g, strip, lock, readout, fx;
-  const PAD = 46;   // グリッドの外周：数字（1〜9）と 8 つのラベルを置く
   AH.register({
     vaOnly: true,   // 絵・感情語が VA 前提なので、評価の軸の組にかかわらず VA（core/axes.js）
     id: 'affectgrid', group: '離散', label: 'Affect Grid（9×9・クリック）', model: 'table', side: 'wide', init: { v: 5, a: 5 },

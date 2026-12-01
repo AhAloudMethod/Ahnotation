@@ -1,9 +1,9 @@
 // ---- CARMA（1次元スライダー） ----
 (() => {
   const { video } = AH;
-  const { opts, follower, h, heldRate, sliders, passSelector, gridBar } = AH.ui;
+  const { opts, follower, h, bindDrag, heldRate, sliders, passSelector, gridBar, HOLD_RATE } = AH.ui;
   const follow = follower();
-  let c, g; let ctrl = 5, drag = false; const RATE = 4;
+  let c, g; let ctrl = 5, drag = false;
   const k = heldRate(['ArrowUp'], ['ArrowDown']);
   const sl = sliders();   // 評価している軸の回に1本目を使う（位置がそのまま値）
   const ax = () => opts().axis || 'v';
@@ -16,14 +16,12 @@
     mount({ panel }) {
       const box = h('div', { class: 'planeBox' }); passSelector(box);
       c = h('canvas', { class: 'bars', 'aria-label': 'CARMA スライダー' }); box.appendChild(c); panel.appendChild(box);
-      c.addEventListener('pointerdown', e => { drag = true; follow.touch(); sl.release(); c.setPointerCapture(e.pointerId); setFromY(e); });
-      c.addEventListener('pointermove', e => { if (drag) setFromY(e); });
-      c.addEventListener('pointerup', () => { drag = false; });
+      bindDrag(c, e => { drag = true; follow.touch(); sl.release(); setFromY(e); }, e => { if (drag) setFromY(e); }, () => { drag = false; });   // 取り消されたとき（pointercancel）も離す
     },
     resize() { g = AH.fitCanvas(c); },
     tick(dt) {
       if (follow() && !drag) { ctrl = AH.valueAt(ax(), video.currentTime); sl.release(); }   // 追従に戻ったらスライダーを手放す
-      if (k.any()) { follow.touch(); sl.release(); ctrl = AH.r2(AH.clamp(ctrl + k.dir() * RATE * dt, 1, 9)); }   // キーが優先
+      if (k.any()) { follow.touch(); sl.release(); ctrl = AH.r2(AH.clamp(ctrl + k.dir() * HOLD_RATE * dt, 1, 9)); }   // キーが優先
       const s = drag ? null : sl.get(0);
       if (s != null) { ctrl = s; follow.touch(); }
     },

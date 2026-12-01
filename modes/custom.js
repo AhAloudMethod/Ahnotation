@@ -1,7 +1,7 @@
 // カスタム：設計軸を自由に組み合わせる（先行研究にない組み合わせも作れる）
 (() => {
   const { S, pen, video } = AH;
-  const { opts, live, follower, h, stored, nowRow, armHint, squareVal, circleVal, drawSquareFrame, gridCircle, gridBar, gridFx, trail, secStrip, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
+  const { opts, follower, h, stored, shown, nowRow, armHint, squareVal, circleVal, drawSquareFrame, drawCircleFrame, posColor, ringOf, showRing, drawTrailLine, GRID_PAD, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail, secStrip, placeNow, nineRow, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
   const o = () => opts();
   const follow = follower();
   // インタフェース（rep）。grid・sam・buttons は1〜9の整数だけ、rank8 は変化の方向（相対イベント）
@@ -124,7 +124,6 @@
     if (other()) r[other()] = 5;
     return r;
   }
-  const RATE = 4;
   const kW = heldRate(['KeyW'], ['KeyS']), kUD = heldRate(['ArrowUp'], ['ArrowDown']), kAD = heldRate(['KeyD'], ['KeyA']);
   let ctrl = { v: 5, a: 5 }, dragAxis = null, sliderDrag = null, armDrag = null, lastAxis = 'v';
   // ゲームパッド：平面・円はジョイスティック（位置＝値）、スライダー（絶対・連続）はスライダーの機器（1本目＝横軸、2本目＝縦軸。1軸のときは1本目）
@@ -150,10 +149,7 @@
       AH.setCells(s, vv, 'custom');
       if (act().every(ax => S.data.cells[ax][s] != null)) autoNext(s);
     } else {
-      const before = AH.snapshot(); let ch = false;
-      for (const [ax, v] of Object.entries(vv)) ch = AH.placePoint(ax, AH.vt(), v) || ch;
-      if (ch) { AH.pushUndo(before); AH.addLog('input', { axis: Object.keys(vv).join(''), value: Object.values(vv).join('/') }); }
-      AH.refresh();
+      if (!placeNow(vv)) AH.refresh();   // 同じ値なら置かずに input_same を残す（テンキーと同じ）
     }
   }
   function cur(t) {
@@ -164,14 +160,13 @@
     }
     if (joyMode()) return stk().shown(t);
     if (writeMode() === 'armed') return { ...ctrl };
-    if (pen.down || AH.listenLive()) return { v: pen.v, a: pen.a };
-    return stored(t);
+    return shown(t);
   }
   function apply(patch) {
     AH.setArmed(false); AH.endStroke('option');
     const n = normalize({ ...o(), ...patch });
     for (const k of Object.keys(n)) S.meta.options[k] = n[k];
-    AH.addLog('option', { detail: JSON.stringify(patch) });
+    AH.addLog('option', { detail: Object.entries(patch).map(([k, v]) => `${k}=${v}`).join(' ') });   // AH.setOption と同じ k=v（プリセットは空白で並べる）
     if (patch.cuts === 'sec1' && AH.hasVideo()) AH.uniformRange(1);   // 1秒固定：評価区間を 1 秒ごとにする
     AH.remount();
   }
@@ -210,7 +205,7 @@
       const lab = h('label', {}, `<input type="checkbox"> ${l}`), cb = lab.querySelector('input');
       cb.checked = !!o()[k]; cb.addEventListener('change', () => apply({ [k]: cb.checked })); fb.appendChild(lab);
     }
-    if (o().time === 'disc') { const lab = h('label', {}, '<input type="checkbox"> 入力後に次の区間へ'), cb = lab.querySelector('input'); cb.checked = !!o().autoNext; cb.addEventListener('change', () => { S.meta.options.autoNext = cb.checked; AH.addLog('option', { detail: 'autoNext=' + cb.checked }); cb.blur(); }); fb.appendChild(lab); }
+    if (o().time === 'disc') { const lab = h('label', {}, '<input type="checkbox"> 入力後に次の区間へ'), cb = lab.querySelector('input'); cb.checked = !!o().autoNext; cb.addEventListener('change', () => { AH.setOption('autoNext', cb.checked); cb.blur(); }); fb.appendChild(lab); }
     box.appendChild(fb);
     note = h('div', { class: 'cfgNote' }, presetName()); box.appendChild(note);
     panel.appendChild(box);
@@ -224,10 +219,9 @@
     return v;
   }
   function sliderVal(e) {
-    const r = c.getBoundingClientRect(), y0 = 34, y1 = r.height - 40;
+    const r = c.getBoundingClientRect();
     const ax = act().length === 1 ? act()[0] : (e.clientX - r.left < r.width / 2 ? 'v' : 'a');
-    const f = 1 - (e.clientY - r.top - y0) / (y1 - y0);
-    return { ax, val: AH.clamp(q(1 + f * 8), 1, 9) };
+    return { ax, val: AH.clamp(q(1 + barFrac(c, e) * 8), 1, 9) };
   }
   function bindCanvas() {
     c.addEventListener('pointerdown', e => {
@@ -263,44 +257,29 @@
       e.preventDefault();
       const r = c.getBoundingClientRect(), ax = act().length === 1 ? act()[0] : (e.clientX - r.left < r.width / 2 ? 'v' : 'a');
       follow.touch();
-      ctrl[ax] = AH.r2(ctrl[ax] - Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100) * 0.5);
+      ctrl[ax] = AH.r2(ctrl[ax] + wheelStep(e));
     }, { passive: false });
   }
 
   function drawSliders(t, cv) {
     const w = c.clientWidth, H = c.clientHeight; g.clearRect(0, 0, w, H);
-    const y0 = 34, y1 = H - 40;
+    const [y0, y1] = barRange(H);
     for (const [i, ax] of [[0, 'v'], [1, 'a']]) {
-      const { name, hi, lo } = AH.ax(ax);
-      const on = act().includes(ax), x = act().length === 1 ? (on ? w / 2 : -999) : w * (i ? 0.72 : 0.28);
-      if (x < 0) continue;
+      if (!act().includes(ax)) continue;
+      const { name, hi, lo } = AH.ax(ax), x = barX(w, i, act().length);
       let lo_ = 1, hi_ = 9;
       if (rel()) { const vs = [...S.data.points[ax].map(p => p.val), cv[ax] ?? 5]; lo_ = Math.min(...vs) - 1; hi_ = Math.max(...vs) + 1; }
-      const Y = v => y1 - (v - lo_) / (hi_ - lo_) * (y1 - y0), col = AH.css(ax === 'v' ? '--axv' : '--axa');
-      g.fillStyle = AH.css('--muted'); g.font = '12px system-ui, sans-serif'; g.textAlign = 'center';
-      g.fillText(name + (rel() ? '（相対）' : ''), x, 14); g.font = '10px system-ui, sans-serif';
-      if (!rel()) { g.fillText(hi, x, 28); g.fillText(lo, x, H - 24); }
-      g.strokeStyle = AH.css('--line'); g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke(); g.lineCap = 'butt';
-      if (!rel()) gridBar(g, x, Y);
-      if (!rel()) { g.lineWidth = 1; for (let k = 1; k <= 9; k++) { g.beginPath(); g.moveTo(x - 16, Y(k)); g.lineTo(x - 9, Y(k)); g.stroke(); } }
-      if (cv[ax] == null) continue;
-      g.fillStyle = AH.isWriting() ? AH.css('--pen') : col; g.fillRect(x - 22, Y(cv[ax]) - 5, 44, 10);
-      if (!rel()) { g.fillStyle = AH.css('--ink'); g.font = '600 14px system-ui, sans-serif'; g.fillText((+cv[ax]).toFixed(o().values === 'int' ? 0 : 2), x + (i ? 50 : -50), Y(cv[ax]) + 5); }
+      const Y = v => y1 - (v - lo_) / (hi_ - lo_) * (y1 - y0);
+      // 相対尺度は両端のラベル・区切りの線・目盛り・数値を出さない
+      drawBar(g, H, x, { name: name + (rel() ? '（相対）' : ''), ends: !rel(), hi, lo, Y, ticks: !rel(), val: cv[ax], col: AH.css(ax === 'v' ? '--axv' : '--axa'),
+        digits: rel() ? null : o().values === 'int' ? 0 : 2, side: i ? 1 : -1 });
     }
     g.textAlign = 'left';
   }
   function drawPlaneLike(t, cv) {
     const w = c.clientWidth; let X, Y;
-    if (o().rep === 'circle') {
-      const R = (w - PAD * 2) / 2, cx = PAD + R, cy = PAD + R;
-      X = v => cx + (v - 5) / 4 * R; Y = a => cy - (a - 5) / 4 * R;
-      g.clearRect(0, 0, w, w); g.strokeStyle = AH.css('--line'); g.lineWidth = 1;
-      g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
-      g.setLineDash([3, 3]); g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke(); g.setLineDash([]);
-      g.fillStyle = AH.css('--muted'); g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
-      gridCircle(g, cx, cy, R);
-      const V = AH.ax('v'), A = AH.ax('a');
-      g.fillText(A.hi, cx, cy - R - 8); g.fillText(A.lo, cx, cy + R + 16); g.textAlign = 'right'; g.fillText(V.lo, cx - R - 4, cy + 4); g.textAlign = 'left'; g.fillText(V.hi, cx + R + 4, cy + 4);
+    if (o().rep === 'circle') {   // 円の枠とラベルは FEELTRACE と同じ（左右のラベルは縦書き）
+      ({ X, Y } = drawCircleFrame(g, w, PAD, { cross: true, gap: 12 }));
     } else if (o().rep === 'grid') {
       const s9 = (w - PAD * 2) / 9; g.clearRect(0, 0, w, w);
       for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
@@ -316,11 +295,10 @@
     if (cv.v == null || cv.a == null) return;
     const ink = AH.isWriting() ? AH.css('--pen') : AH.css('--ink');
     if (o().trail && o().time === 'cont') {
-      const tr = trail(t, 1.5, 24, cv).map(p => ({ ...p, ...(other() ? { [other()]: 5 } : {}) })); g.strokeStyle = ink; g.lineWidth = 2;
-      for (let i = 1; i < tr.length; i++) { g.globalAlpha = 0.5 * (1 - tr[i].age); g.beginPath(); g.moveTo(X(tr[i - 1].v), Y(tr[i - 1].a)); g.lineTo(X(tr[i].v), Y(tr[i].a)); g.stroke(); }
-      g.globalAlpha = 1;
+      // 軌跡の濃さは元の方式にそろえる：四角は EMuJoy（0.6）、円は FEELTRACE の縮む円の軌跡（0.5）
+      drawTrailLine(g, trail(t, 1.5, 24, cv).map(p => ({ ...p, ...(other() ? { [other()]: 5 } : {}) })), X, Y, ink, o().rep === 'circle' ? 0.5 : 0.6);
     }
-    const col = o().color ? AH.rgba(AH.gradColor(cv.v, cv.a), 0.35 + 0.65 * AH.intensity(cv.v, cv.a)) : ink;
+    const col = o().color ? posColor(cv.v, cv.a) : ink;   // 位置の色の濃さは FEELTRACE と同じ
     if (o().face) drawFace(g, X(cv.v), Y(cv.a), cv.v, cv.a, o().color ? AH.rgba(AH.gradColor(cv.v, cv.a), 1) : ink);
     else { g.fillStyle = col; g.beginPath(); g.arc(X(cv.v), Y(cv.a), 8, 0, 7); g.fill(); if (AH.isWriting()) { g.strokeStyle = ink; g.lineWidth = 2; g.stroke(); } }
   }
@@ -335,8 +313,8 @@
     get unbounded() { return o().time === 'cont' && rel(); },
     get graphCuts() { return xl() && o().cuts === 'self'; },   // Excel で自分で区切るときだけ、評価グラフの右クリック（と C キー）で区切りを編集する
     get decimals() { return xl() ? 1 : 2; },   // Excel の小数は小数第1位まで（グラフでの編集も。区間内で変化の変化の区間は連続の方式と同じ）
-    selfCuts: () => xl() && o().cuts === 'self',
-    cutsMode: () => (xl() ? o().cuts : null),   // 実験モードで評価区間を当てるときに使う（core/experiment.js）   // 自分で区切る：実験モードでも参加者が区切れる
+    selfCuts: () => xl() && o().cuts === 'self',   // 自分で区切る：実験モードでも参加者が区切れる
+    cutsMode: () => (xl() ? o().cuts : null),   // 実験モードで評価区間を当てるときに使う（core/experiment.js）
     isInteger: () => o().values === 'int',
     get help() {
       if (rank()) return `<p>${act().length === 1 ? AH.ax(act()[0]).name + 'が' : '快度・覚醒度が'}「変わった」と感じたときだけ、変化の方向をボタンから選んでクリックします（テンキーでも可：8＝覚醒、9＝覚醒・快、6＝快 …）。<kbd>Backspace</kbd> で今の時刻より前の直近の入力を削除します。</p>`;
@@ -377,19 +355,12 @@
         if (o().rep === 'sam') { const sb = h('div', { class: 'planeBox sam' }); rows = samRows(sb, (ax, i) => pointAction({ [ax]: i }), act()); panel.appendChild(sb); ringBox = sb; }
         else {
           rows = {};
-          for (const ax of ['v', 'a']) {
-            if (!act().includes(ax)) continue;
-            const L = AH.ax(ax);
-            const r = h('div', { class: 'axis ' + ax }, `<h2><span>${L.name}</span></h2><div class="keys"></div><div class="ends"><span>${L.lo}</span><span>${L.hi}</span></div>`);
-            const kc = r.querySelector('.keys');
-            for (let i = 1; i <= 9; i++) kc.appendChild(h('button', { 'data-v': i, onclick: e => { pointAction({ [ax]: i }); e.currentTarget.blur(); } }, String(i)));
-            box.appendChild(r); rows[ax] = kc;
-          }
+          for (const ax of ['v', 'a']) if (act().includes(ax)) rows[ax] = nineRow(box, ax, i => pointAction({ [ax]: i })).keys;
         }
       } else {
         c = h('canvas', { class: o().rep === 'sliders' ? 'bars' : 'plane', 'aria-label': REPS[o().rep] });
         box.appendChild(c); bindCanvas();
-        PAD = o().rep === 'grid' ? 46 : 26; fx = o().rep === 'grid' ? gridFx(c, () => PAD) : null;
+        PAD = o().rep === 'grid' ? GRID_PAD : 26; fx = o().rep === 'grid' ? gridFx(c, () => PAD) : null;
       }
       panel.appendChild(box); ringBox = ringBox || box;
       const nr = nowRow(box); this._now = nr;
@@ -406,7 +377,7 @@
       if (inp === 'keyboard') {
         const dv = sls ? kW.dir() : kAD.dir(), da = sls ? kUD.dir() : kW.dir();
         if (dv) sl.release(slIdx('v')); if (da) sl.release(slIdx('a'));   // キーを押したらキーが優先
-        ctrl.v = AH.r2(clampV(ctrl.v + dv * RATE * dt)); ctrl.a = AH.r2(clampV(ctrl.a + da * RATE * dt));
+        ctrl.v = AH.r2(clampV(ctrl.v + dv * HOLD_RATE * dt)); ctrl.a = AH.r2(clampV(ctrl.a + da * HOLD_RATE * dt));
       }
       if (slDev()) for (const ax of act()) { const x = armDrag === ax ? null : sl.get(slIdx(ax)); if (x != null) ctrl[ax] = x; }   // スライダーを動かしたら、その位置がそのまま値
       if (ctrl.v !== before.v || ctrl.a !== before.a || (slDev() && sl.owned())) follow.touch();
@@ -440,14 +411,7 @@
       if (rows) for (const ax of Object.keys(rows)) for (const b of rows[ax].children) b.classList.toggle('on', cv[ax] != null && +b.dataset.v === Math.round(cv[ax]));
       if (this._now) this._now({ v: cv.v ?? NaN, a: cv.a ?? NaN });
       // 画面枠の色：動画の枠（別ウィンドウのときは入力の欄の枠。RCEA と同じ）
-      const st = document.getElementById('stage'), away = document.body.classList.contains('pip');
-      let ring = '';
-      if (o().border && cv.v != null && cv.a != null && !rel()) {
-        const it = AH.intensity(cv.v, cv.a);
-        ring = `0 0 0 8px ${it > 0.02 ? AH.rgba(AH.quadColor(cv.v, cv.a), 0.25 + 0.75 * it) : 'transparent'}`;
-      }
-      st.style.boxShadow = away ? '' : ring;
-      if (ringBox) ringBox.style.boxShadow = away ? ring.replace('8px', '6px') : '';
+      showRing(o().border && cv.v != null && cv.a != null && !rel() ? ringOf(cv.v, cv.a) : '', ringBox);
       if (strip) strip();
     },
   });

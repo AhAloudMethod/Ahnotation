@@ -48,6 +48,14 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.keyboard.down('ArrowUp'); await p.waitForTimeout(400); await p.keyboard.up('ArrowUp'); await p.waitForTimeout(300);
     const c = await peek(p); await p.keyboard.press('Space');
     check('CARMA：再生中・記録オフでも動いて留まる', c.v > 6, JSON.stringify(c));
+    // 押している間に取り消される（pointercancel：タッチの中断など）と、離したのと同じく動かすのをやめる
+    const b = await p.locator('canvas.bars').boundingBox();
+    await p.mouse.move(b.x + b.width / 2, b.y + b.height * 0.8); await p.mouse.down();
+    await p.evaluate(() => document.querySelector('canvas.bars').dispatchEvent(new PointerEvent('pointercancel', { bubbles: true })));
+    const at = await peek(p);
+    await p.mouse.move(b.x + b.width / 2, b.y + b.height * 0.2); await p.waitForTimeout(100);
+    const after = await peek(p); await p.mouse.up();
+    check('CARMA：押している間に取り消されたら、その後のポインタの動きで動かない', at.v < 4 && after.v === at.v, JSON.stringify({ at, after }));
     await p.close();
   }
   {

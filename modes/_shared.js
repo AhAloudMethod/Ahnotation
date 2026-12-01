@@ -3,8 +3,6 @@
 (() => {
   const { S, pen, video } = AH;
   const opts = () => S.meta.options;
-  // 操作が値に反映される状態か：記録オン、または動画を開く前の練習中
-  const live = () => S.armed || !AH.hasVideo();
   // 記録オフの操作面（スライダー・レバー・RankTrace）：記録オフでも自由に動かせる。
   // 触っていない間は、動画の時刻が動くと記録済みの値に追従する（follow() が true＝追従すべき）。
   // 記録オフで一度操作したら（follow.touch()）その位置に留まり、シークするか記録オフに戻したときに追従を再開する
@@ -62,11 +60,16 @@
     const d = Math.hypot(dx, dy); if (d > 1) { dx /= d; dy /= d; }
     return { v: AH.r2(5 + dx * 4), a: AH.r2(5 + dy * 4) };
   }
+  // 押している間の操作：down(e) で押し始め（ポインタを捕まえる）、move(e) で動かし、up() は離したときと取り消されたとき（pointercancel）
+  function bindDrag(c, down, move, up) {
+    c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); down(e); });
+    c.addEventListener('pointermove', move);
+    c.addEventListener('pointerup', () => up());
+    c.addEventListener('pointercancel', () => up());
+  }
+  // 押している間だけ書き込む（pen）。toVal(e) は押した位置の値
   function bindHold(c, toVal) {
-    c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); AH.penDown(toVal(e)); });
-    c.addEventListener('pointermove', e => AH.penMove(toVal(e)));
-    c.addEventListener('pointerup', () => AH.penUp());
-    c.addEventListener('pointercancel', () => AH.penUp());
+    bindDrag(c, e => AH.penDown(toVal(e)), e => AH.penMove(toVal(e)), () => AH.penUp());
   }
   function planeCanvas(parent, aria) {
     const box = h('div', { class: 'planeBox' }), c = h('canvas', { class: 'plane', 'aria-label': aria });
@@ -93,9 +96,37 @@
     for (let k = 1.5; k <= 8.5; k++) { g.moveTo(x - w / 2, Y(k)); g.lineTo(x + w / 2, Y(k)); }
     g.stroke(); g.restore();
   }
+  // 縦のスライダー（FullThrottle のレバー・カスタムのスライダー）。CARMA は余白もつまみも違うので使わない。
+  // 溝は上端 34 から下端（高さ − 40）まで、2 本なら幅の 0.28・0.72 に、1 本なら中央に置く
+  const BAR_TOP = 34, BAR_FOOT = 40;
+  const barRange = H => [BAR_TOP, H - BAR_FOOT];
+  const barX = (w, i, n = 2) => (n === 1 ? w / 2 : w * (i ? 0.72 : 0.28));
+  // 押した高さ（e.clientY）を溝の下端 0 〜上端 1 の割合にする（溝の外は 0〜1 の外）
+  const barFrac = (c, e) => { const r = c.getBoundingClientRect(), [y0, y1] = barRange(r.height); return 1 - (e.clientY - r.top - y0) / (y1 - y0); };
+  // 1 本を描く。o：name（上の名前）・keys（下の操作の札）・ends（両端のラベルと区切りの線を出すか）・hi・lo・Y（値→座標）・
+  // fill（中立 5 から今の値まで溝を色で塗る）・ticks（1〜9 の目盛り）・val（null ならつまみを出さない）・col（つまみの色）・digits（数値の桁。null なら数値を出さない）・side（数値を左 -1・右 1 に出す）
+  function drawBar(g, H, x, o) {
+    const [y0, y1] = barRange(H), Y = o.Y;
+    g.fillStyle = AH.css('--muted'); g.font = '12px system-ui, sans-serif'; g.textAlign = 'center';
+    g.fillText(o.name, x, 14); if (o.keys) g.fillText(o.keys, x, H - 8);
+    g.font = '10px system-ui, sans-serif';
+    if (o.ends) { g.fillText(o.hi, x, 28); g.fillText(o.lo, x, H - 24); gridBar(g, x, Y); }
+    g.strokeStyle = AH.css('--line'); g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
+    if (o.fill && o.val != null) { g.strokeStyle = o.col; g.beginPath(); g.moveTo(x, Y(5)); g.lineTo(x, Y(o.val)); g.stroke(); }
+    g.lineCap = 'butt';
+    if (o.ticks) { g.strokeStyle = AH.css('--line'); g.lineWidth = 1; for (let k = 1; k <= 9; k++) { g.beginPath(); g.moveTo(x - 16, Y(k)); g.lineTo(x - 9, Y(k)); g.stroke(); } }
+    if (o.val == null) return;
+    g.fillStyle = AH.isWriting() ? AH.css('--pen') : o.col; g.fillRect(x - 22, Y(o.val) - 5, 44, 10);
+    if (o.digits != null) { g.fillStyle = AH.css('--ink'); g.font = '600 14px system-ui, sans-serif'; g.fillText((+o.val).toFixed(o.digits), x + o.side * 50, Y(o.val) + 5); }
+  }
+  // 押し続けて値を動かすときの速さ（1秒あたり。FullThrottle・CARMA・カスタムのキー）
+  const HOLD_RATE = 4;
+  // ホイールの 1 刻みで動かす量（RankTrace・カスタムの相対尺度）：deltaY 100 で 0.5、大きく回しても 1.5 まで
+  const wheelStep = e => -Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100) * 0.5;
   // 9×9 グリッド（Affect Grid・カスタムのグリッド）の入力の手応え：マウスが乗っているマスの枠、押したマスが一瞬明るくなる、
   // 縦横の数字 1〜9（下＝快度、左＝覚醒度。今の値の数字は色付きの太字）。光るのは options.flash＝false（experiment.json）で消せる。
   // pad はグリッドの外周（関数）。マスと線を描いた後に draw を呼ぶ
+  const GRID_PAD = 46;   // 9×9 グリッドの外周：数字（1〜9）と 8 つのラベルを置く（Affect Grid・カスタムのグリッド）
   function gridFx(c, pad) {
     const MS = 300;
     let hover = null, flash = null;
@@ -152,6 +183,50 @@
       g.textAlign = 'left';
     }
     return q;
+  }
+  // 円の入力面（FEELTRACE・RCEA・カスタムの円）：幅 w の正方形に余白 pad で円を置く。R が値 1〜9 の幅の半分
+  function circleGeom(w, pad) {
+    const R = (w - pad * 2) / 2, cx = pad + R, cy = pad + R;
+    return { R, cx, cy, X: v => cx + (v - 5) / 4 * R, Y: a => cy - (a - 5) / 4 * R };
+  }
+  // 円の枠を描いて circleGeom を返す。o：under（円の線より下に塗るもの。RCEA の象限の色）・cross（破線の十字）・
+  // labels（[上, 下, 左, 右]。省くと今の軸の両端）・gap（左右のラベルを円から離す距離。縦書きで置く）
+  function drawCircleFrame(g, w, pad, o = {}) {
+    const q = circleGeom(w, pad), { R, cx, cy } = q;
+    g.clearRect(0, 0, w, w);
+    if (o.under) o.under(q);
+    g.strokeStyle = AH.css('--line'); g.lineWidth = 1;
+    g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
+    if (o.cross) { g.setLineDash([3, 3]); g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke(); g.setLineDash([]); }
+    gridCircle(g, cx, cy, R);
+    const V = AH.ax('v'), A = AH.ax('a'), [top, bottom, left, right] = o.labels || [A.hi, A.lo, V.lo, V.hi], gap = o.gap || 8;
+    g.fillStyle = AH.css('--muted'); g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
+    g.fillText(top, cx, cy - R - 8); g.fillText(bottom, cx, cy + R + 16);
+    g.save(); g.translate(cx - R - gap, cy); g.rotate(-Math.PI / 2); g.fillText(left, 0, 0); g.restore();
+    g.save(); g.translate(cx + R + gap, cy); g.rotate(Math.PI / 2); g.fillText(right, 0, 0); g.restore();
+    g.textAlign = 'left';
+    return q;
+  }
+  // 色の濃さ：中性（強度 0）で 0.25、最大の強度で 1（FEELTRACE の位置の色・RCEA とカスタムの画面枠の色）
+  const strength = it => 0.25 + 0.75 * it;
+  // 位置の色（FEELTRACE・カスタム）：位置の色相に、強度に応じた濃さ
+  const posColor = (v, a) => AH.rgba(AH.gradColor(v, a), strength(AH.intensity(v, a)));
+  // 画面枠の色（RCEA・カスタム）：象限の色を強度に応じた濃さで 8px。中性の近く（強度 0.02 以下）は透明
+  function ringOf(v, a) {
+    const it = AH.intensity(v, a);
+    return `0 0 0 8px ${it > 0.02 ? AH.rgba(AH.quadColor(v, a), strength(it)) : 'transparent'}`;
+  }
+  // 画面枠の色を当てる：動画の枠に。別ウィンドウ（pip）のときは入力の欄の枠 box に 6px で
+  function showRing(ring, box) {
+    const away = document.body.classList.contains('pip');
+    document.getElementById('stage').style.boxShadow = away ? '' : ring;
+    if (box) box.style.boxShadow = away ? ring.replace('8px', '6px') : '';
+  }
+  // 線の軌跡（EMuJoy・カスタム）：trail() の点列を、古いほど薄く線でつなぐ。k は最新の線の濃さ（EMuJoy 0.6、FEELTRACE の円の軌跡 0.5）
+  function drawTrailLine(g, tr, X, Y, col, k) {
+    g.strokeStyle = col; g.lineWidth = 2;
+    for (let i = 1; i < tr.length; i++) { g.globalAlpha = k * (1 - tr[i].age); g.beginPath(); g.moveTo(X(tr[i - 1].v), Y(tr[i - 1].a)); g.lineTo(X(tr[i].v), Y(tr[i].a)); g.stroke(); }
+    g.globalAlpha = 1;
   }
   // 過去 sec 秒の軌跡を点列で返す。実際に評価した範囲だけを使う：書き込み中はその書き始めから、
   // それ以外は最初に記録した時刻から（書き始める前の値＝初期値 5・5 などから線を引かない）
@@ -288,8 +363,8 @@
             // R：入れているセルの区間を始めから終わりまで再生して止める（聴いてから入力がオフでも。セルに R は入らない）
             if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); AH._.listenPlaySec(s); return; }
             if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); AH._.frameStep(e.key === 'ArrowLeft' ? -1 : 1); return; }   // Ctrl+←→：1 フレーム移動
-            if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); AH._.cutNow(); return; }
-            if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); AH._.setVoicedShown(!AH._.voicedShown(), 'key'); return; }   // 発声の区間の表示   // 今の時間で区切る（区切れるときだけ）
+            if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); AH._.cutNow(); return; }   // 今の時間で区切る（区切れるときだけ）
+            if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); AH._.setVoicedShown(!AH._.voicedShown(), 'key'); return; }   // 発声の区間の表示
             if (curve && AH._.M && AH._.M.curveKey && AH._.M.curveKey(e)) { e.preventDefault(); return; }   // 区間内で変化のボタンのショートカットキー（modes/custom.js）
             if (!move) return;
             e.preventDefault();
@@ -372,7 +447,7 @@
   function cutBox(panel) {
     const box = h('div', { class: 'planeBox cutBox' }, '<div class="refTitle">区間の区切り（<kbd>C</kbd> で今の時間で区切る）</div>');
     const btn = (label, fn) => box.appendChild(h('button', { type: 'button', onclick: e => { e.currentTarget.blur(); if (!AH._.reviewing()) fn(); } }, label));
-    btn('今の時間で区切る', () => AH._.addCut(AH._.frameStart ? AH._.frameStart(video.currentTime) : video.currentTime));
+    btn('今の時間で区切る', () => AH._.cutNow());   // C キーと同じ（今表示しているフレームの始まりで。区切れるとき＝cutsEditable だけ）
     box.lastChild.dataset.key = 'C';   // ショートカットキー（右下に出す）
     btn('近くの区切りを消す', () => AH._.delCut(video.currentTime || 0));
     panel.appendChild(box);
@@ -399,6 +474,24 @@
       b.disabled = !ok || AH.novoiceLocked(s);
     };
     sync(); return sync;
+  }
+  // 今の時刻に変化点を置く（テンキー・カスタムの数字で入れる連続の方式）。vals は { 軸: 値 }。
+  // どの軸も今の値と同じなら置かずに input_same を残す（押したが変わらなかった操作も分かるように）。置いたら true
+  function placeNow(vals) {
+    const before = AH.snapshot(); let ch = false;
+    for (const [ax, v] of Object.entries(vals)) ch = AH.placePoint(ax, AH.vt(), v) || ch;
+    const vs = Object.values(vals), log = { axis: Object.keys(vals).join(''), value: vs.length === 1 ? vs[0] : vs.join('/') };
+    if (!ch) { AH.addLog('input_same', log); return false; }
+    AH.pushUndo(before); AH.addLog('input', log); AH.refresh(); return true;
+  }
+  // 1〜9 のボタンの行（テンキー・カスタムの1〜9ボタン）。onPick(i) を呼ぶ。返り値はボタンの入れ物（.keys）と行。
+  // o：keys（見出しの右の操作の札）・now（今の値の欄を出す）・mid（両端のラベルの間に「中立」）
+  function nineRow(parent, ax, onPick, o = {}) {
+    const { name, lo, hi } = AH.ax(ax);
+    const row = h('div', { class: 'axis ' + ax }, `<h2><span>${name}</span>${o.keys ? `<span class="time">${o.keys}</span>` : ''}</h2>${o.now ? '<div class="now">5</div>' : ''}<div class="keys"></div><div class="ends"><span>${lo}</span>${o.mid ? '<span>中立</span>' : ''}<span>${hi}</span></div>`);
+    const keys = row.querySelector('.keys');
+    for (let i = 1; i <= 9; i++) keys.appendChild(h('button', { 'data-v': i, onclick: e => { onPick(i); e.currentTarget.blur(); } }, String(i)));
+    parent.appendChild(row); return { row, keys };
   }
   const setBoth = (s, v, a, how) => AH.setCells(s, { v, a }, how);
   // 入力後に次の区間へ。聴いてから入力で止まっているときは、次の区間を始めから聴く（シークだけだと Enter で 1 区間飛ばす）
@@ -438,11 +531,12 @@
     return `<svg viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="12" r="10" class="body"/><path d="M7 47 Q7 26 20 24 Q33 26 33 47 Z" class="body"/>${extra}${face}</svg>`;
   }
   const samFig = (ax, lv) => (SAM_IMG[ax] ? `<img src="${samSrc(ax, lv)}" alt="">` : manikin(ax, lv));
-  // SAM の2行（9段階）。onPick(ax, i)
+  // SAM の2行（9段階）。onPick(ax, i)。行の名前と両端は今の軸の組から引く（専用の SAM は VA だけ。カスタムは PANA・Thayer でも使う）
   function samRows(parent, onPick, axes = ['v', 'a']) {
     const rows = {};
-    for (const [ax, name, lo, hi] of [['v', '快度', '不快', '快'], ['a', '覚醒度', '眠気', '覚醒']]) {
+    for (const ax of ['v', 'a']) {
       if (!axes.includes(ax)) continue;
+      const { name, lo, hi } = AH.ax(ax);
       const row = h('div', { class: 'samRow ' + ax }, `<div class="samHead">${name}</div>`), btns = h('div', { class: 'samBtns' });
       for (let i = 1; i <= 9; i++) {
         btns.appendChild(h('button', { 'data-v': i, 'aria-label': `${name} ${i}`, onclick: e => { onPick(ax, i); e.currentTarget.blur(); } },
@@ -474,7 +568,6 @@
       any() { return held.size > 0; }, clear() { held.clear(); },
     };
   }
-  const dead = x => (Math.abs(x) < 0.08 ? 0 : x);
 
   // ---------- ゲームパッド（機器との約束は core/gamepad.js と README） ----------
   // ジョイスティック：位置がそのまま値（v = 5 + x*4、a = 5 + y*4。circle なら円の外は円周に吸着）。
@@ -535,14 +628,29 @@
     parent.appendChild(box);
   }
 
+  // 変化の入力のボタン（変化ボタン・8方向ボタン）を押したら 350 ms 光らせる
+  const flashHit = b => { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 350); };
+  // 直近 5 件の変化の入力を新しい順に一覧にする（変化ボタン・8方向ボタン）。label(x) は 1 件の名前。
+  // head は一覧の上に足す行、none は 1 件も無いときの行
+  function recentEvents(list, label, head = '', none = '') {
+    const ev = S.data.events.slice(-5).reverse();
+    list.innerHTML = head + (ev.length ? ev.map(x => `<div>${AH.fmt(x.t)}　${label(x)}</div>`).join('') : none);
+  }
+
   // AffectRank の8方向ボタン（AffectRank・カスタム）。axes が1軸なら、その軸だけが変わる2方向にする。
-  // [ラベル, dv, da, テンキー]。返り値の onKey(e) はテンキーと Backspace（直近の入力の削除）を処理する
+  // [ラベル, dv, da, テンキー]。返り値の onKey(e) はテンキーと Backspace（直近の入力の削除）を処理する。
+  // ラベルは VA なら AffectRank の語（非覚醒など）、ほかの軸の組（カスタムの PANA・Thayer）なら軸の両端の語を「縦・横」の順につなぐ
   const RANK_DIRS = [['覚醒', 0, 1, 'Numpad8'], ['覚醒・快', 1, 1, 'Numpad9'], ['快', 1, 0, 'Numpad6'], ['非覚醒・快', 1, -1, 'Numpad3'],
                      ['非覚醒', 0, -1, 'Numpad2'], ['非覚醒・不快', -1, -1, 'Numpad1'], ['不快', -1, 0, 'Numpad4'], ['覚醒・不快', -1, 1, 'Numpad7']];
+  function rankLabel([label, dv, da]) {
+    if (AH._.axesCurrent() === 'va') return label;
+    const V = AH.ax('v'), A = AH.ax('a');
+    return [da > 0 ? A.hi : da < 0 ? A.lo : '', dv > 0 ? V.hi : dv < 0 ? V.lo : ''].filter(x => x).join('・');
+  }
   function rankPad(parent, axes = ['v', 'a']) {
-    const dirs = RANK_DIRS.filter(d => (axes.includes('v') || !d[1]) && (axes.includes('a') || !d[2]));
+    const dirs = RANK_DIRS.filter(d => (axes.includes('v') || !d[1]) && (axes.includes('a') || !d[2])).map(d => [rankLabel(d), ...d.slice(1)]);
     const btns = {}, box = h('div', { class: 'planeBox' }), pl = h('div', { class: 'arPlane' });
-    const fire = (d, byPad = false) => { AH.addEvent({ label: d[0], dv: d[1], da: d[2], source: byPad ? 'gamepad' : 'input' }); const b = btns[d[0]]; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 350); };
+    const fire = (d, byPad = false) => { AH.addEvent({ label: d[0], dv: d[1], da: d[2], source: byPad ? 'gamepad' : 'input' }); flashHit(btns[d[0]]); };
     // ジョイスティック：FIRE まで倒すと、いちばん近い方向を1回入れる。REARM の内側に戻すまで次は入らない（倒したままで連打にならない）
     const FIRE = 0.7, REARM = 0.3; let ready = true;
     if (axes.includes('v')) pl.appendChild(h('div', { class: 'arAxis h' }));
@@ -569,15 +677,12 @@
         if (e.code === 'Backspace') { AH.deleteEventBefore(AH.vt()); return true; }
         return false;
       },
-      update() {
-        const ev = S.data.events.slice(-5).reverse();
-        list.innerHTML = ev.length ? ev.map(x => `<div>${AH.fmt(x.t)}　${x.label}</div>`).join('') : '<div class="muted">まだ入力がありません</div>';
-      },
+      update() { recentEvents(list, x => x.label, '', '<div class="muted">まだ入力がありません</div>'); },
     };
   }
 
   AH.ui = {
-    opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindHold, planeCanvas, drawSquareFrame, gridCircle, gridBar, gridFx, trail,
-    secStrip, lockNote, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, dead, stick, sliders, passSelector, rankPad,
+    opts, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindDrag, bindHold, planeCanvas, drawSquareFrame, circleGeom, drawCircleFrame, strength, posColor, ringOf, showRing, drawTrailLine, gridCircle, gridBar, GRID_PAD, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
+    secStrip, lockNote, placeNow, nineRow, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, stick, sliders, passSelector, flashHit, recentEvents, rankPad,
   };
 })();

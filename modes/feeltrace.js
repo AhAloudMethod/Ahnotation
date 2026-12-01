@@ -1,7 +1,7 @@
 // ---- FEELTRACE（円形・位置の色・感情語・縮む円の軌跡） ----
 (() => {
   const { pen } = AH;
-  const { shown, nowRow, circleVal, bindHold, planeCanvas, trail, stick, gridCircle } = AH.ui;
+  const { shown, nowRow, circleVal, bindHold, planeCanvas, trail, stick, drawCircleFrame, strength } = AH.ui;
   let c, g, now; const PAD = 30;
   const stk = stick(true);   // 円の外は円周に吸着
   // 感情語の目印（角度: 0=快, 90=高覚醒）。原典の英語の語と配置は論文系/FEELTRACE の図で要確認
@@ -19,22 +19,13 @@
     resize() { g = AH.fitCanvas(c); },
     update(t) {
       if (!g) return;
-      const w = c.clientWidth, R = (w - PAD * 2) / 2, cx = PAD + R, cy = PAD + R;
-      const X = v => cx + (v - 5) / 4 * R, Y = a => cy - (a - 5) / 4 * R;
-      g.clearRect(0, 0, w, w);
-      g.strokeStyle = AH.css('--line'); g.lineWidth = 1;
-      g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
-      g.setLineDash([3, 3]); g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke(); g.setLineDash([]);
-      gridCircle(g, cx, cy, R);
-      g.fillStyle = AH.css('--muted'); g.font = '11px system-ui, sans-serif'; g.textAlign = 'center';
-      g.fillText('とても活発', cx, cy - R - 8); g.fillText('とても不活発', cx, cy + R + 16);
-      g.save(); g.translate(cx + R + 12, cy); g.rotate(Math.PI / 2); g.fillText('とてもポジティブ', 0, 0); g.restore();
-      g.save(); g.translate(cx - R - 12, cy); g.rotate(-Math.PI / 2); g.fillText('とてもネガティブ', 0, 0); g.restore();
+      const { R, cx, cy, X, Y } = drawCircleFrame(g, c.clientWidth, PAD, { cross: true, gap: 12, labels: ['とても活発', 'とても不活発', 'とてもネガティブ', 'とてもポジティブ'] });
+      g.textAlign = 'center';
       for (const [deg, wd] of WORDS) { const r = deg * Math.PI / 180; g.fillText(wd, cx + Math.cos(r) * R * 0.72, cy - Math.sin(r) * R * 0.72 + 4); }
       g.textAlign = 'left';
       const cur = stk.on() ? stk.shown(t) : shown(t);
       for (const p of trail(t, 2, 8, cur)) {   // 過去の位置を縮む円で
-        const col = AH.gradColor(p.v, p.a), al = 0.25 + 0.75 * AH.intensity(p.v, p.a);
+        const col = AH.gradColor(p.v, p.a), al = strength(AH.intensity(p.v, p.a));
         g.fillStyle = AH.rgba(col, p.age ? 0.5 * al * (1 - p.age) : al);
         g.beginPath(); g.arc(X(p.v), Y(p.a), p.age ? 9 * (1 - p.age) + 2 : 10, 0, 7); g.fill();
       }

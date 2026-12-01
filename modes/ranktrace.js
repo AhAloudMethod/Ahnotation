@@ -1,11 +1,11 @@
 // ---- RankTrace（1次元・上下限なし・ホイール／ジョイスティック・過去の軌跡全体を表示） ----
 (() => {
   const { S, video } = AH;
-  const { opts, follower, h, heldRate, passSelector } = AH.ui;
+  const { opts, follower, h, heldRate, passSelector, wheelStep } = AH.ui;
   const follow = follower();
   let c, g; let ctrl = 0;
   let byPad = false;   // 今の値をジョイスティックで動かしたか（書き込みの source を gamepad にする）
-  const PAD_RATE = 2;  // スティックを倒し切ったときの速さ（1秒あたり。↑/↓ キーと同じ）
+  const RATE = 2;  // ↑/↓ キーと、スティックを倒し切ったときの速さ（1秒あたり）
   const k = heldRate(['ArrowUp'], ['ArrowDown']);
   const ax = () => opts().axis || 'v';
   AH.register({
@@ -19,16 +19,16 @@
       c.addEventListener('wheel', e => {
         e.preventDefault();
         follow.touch(); byPad = false;
-        ctrl = AH.r2(ctrl - Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100) * 0.5);
+        ctrl = AH.r2(ctrl + wheelStep(e));
       }, { passive: false });
     },
     resize() { g = AH.fitCanvas(c); },
     tick(dt) {
       if (follow()) ctrl = AH.valueAt(ax(), video.currentTime);
-      if (k.any()) { follow.touch(); byPad = false; ctrl = AH.r2(ctrl + k.dir() * 2 * dt); }
+      if (k.any()) { follow.touch(); byPad = false; ctrl = AH.r2(ctrl + k.dir() * RATE * dt); }
       // ジョイスティック：縦の傾き（上＝＋）を速さにする。遊びの内側（離した）ならその値に留まる
       const j = AH.padJoy();
-      if (j && j.y) { follow.touch(); byPad = true; ctrl = AH.r2(ctrl + j.y * PAD_RATE * dt); }
+      if (j && j.y) { follow.touch(); byPad = true; ctrl = AH.r2(ctrl + j.y * RATE * dt); }
     },
     onKey(e) { return k.key(e, true); },
     onKeyUp(e) { k.key(e, false); }, onBlur() { k.clear(); },
