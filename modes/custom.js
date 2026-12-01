@@ -220,8 +220,7 @@
   function valFrom(e) {
     if (o().rep === 'circle') return qv(circleVal(c, e, PAD));
     const v = qv(squareVal(c, e, PAD));
-    if (o().rep === 'grid') { const r = c.getBoundingClientRect(), s9 = (c.clientWidth - PAD * 2) / 9;
-      return { v: AH.clamp(Math.floor((e.clientX - r.left - PAD) / s9), 0, 8) + 1, a: 9 - AH.clamp(Math.floor((e.clientY - r.top - PAD) / s9), 0, 8) }; }
+    if (o().rep === 'grid') { const ij = fx.cellAt(e); return ij ? { v: ij[0] + 1, a: 9 - ij[1] } : null; }   // グリッドの外（外周の数字の欄）は null（Affect Grid と同じく入れない）
     return v;
   }
   function sliderVal(e) {
@@ -243,7 +242,7 @@
         c.setPointerCapture(e.pointerId); dragAxis = ax; AH.penDown({ ...stored(video.currentTime), [ax]: val }); return;
       }
       if (fx) fx.hit(e);
-      if (pointType()) { pointAction(valFrom(e)); return; }
+      if (pointType()) { const v = valFrom(e); if (v) pointAction(v); return; }
       if (o().input !== 'mouse') { armHint('この組み合わせはキーボード／ゲームパッドで操作します'); return; }
       c.setPointerCapture(e.pointerId); AH.penDown(valFrom(e));
     });

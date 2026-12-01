@@ -239,6 +239,21 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.close();
   }
 
+  // ---- 4e. グリッドの外のクリックは無視する（Affect Grid と同じ） ----
+  {
+    const p = await open('custom');
+    await pick(p, 'インタフェース', 'grid'); await pick(p, '時間', 'disc');
+    await p.evaluate(() => { AH._.setRange({ start: 0, bin: 1, count: 12, target: 12, edges: null }); AH.seekTo(0.5); }); await p.waitForTimeout(150);
+    // 画面の配置によっては区間の帯が重なるので、キャンバスに直接押す
+    const press = (fx, fy) => p.evaluate(([fx, fy]) => { const c = document.querySelector('canvas.plane'), r = c.getBoundingClientRect(); c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientX: r.left + r.width * fx, clientY: r.top + r.height * fy })); }, [fx, fy]).then(() => p.waitForTimeout(100));
+    const cell = () => p.evaluate(() => [AH.S.data.cells.v[0] ?? null, AH.S.data.cells.a[0] ?? null]);
+    await press(0.02, 0.5); const out = await cell();   // 左の外周（数字の欄）
+    await press(0.5, 0.5); const inn = await cell();
+    check('カスタムのグリッド：外周のクリックは入れず、マスのクリックは入れる', JSON.stringify(out) === '[null,null]' && JSON.stringify(inn) === '[5,5]', JSON.stringify({ out, inn }));
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ahann_range')) localStorage.removeItem(k); });
+    await p.close();
+  }
+
   // ---- 5. 変化ボタン ----
   {
     const p = await open('change');
