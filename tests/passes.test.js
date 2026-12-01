@@ -77,7 +77,8 @@ function readZip(buf) {
   const drawLane = async axis => {
     const r = await p.locator('#tl').boundingBox(), y = r.y + r.height * (axis === 'v' ? 0.25 : 0.62);
     await p.mouse.move(r.x + r.width * 0.3, y); await p.mouse.down();
-    await p.mouse.move(r.x + r.width * 0.5, y + 10, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(100);
+    await p.mouse.move(r.x + r.width * 0.5, y + 10, { steps: 5 }); await p.mouse.up();
+    await p.waitForFunction(() => !AH.video.seeking); await p.waitForTimeout(100);   // 段の外はシークになるので、終わるのを待つ
   };
   const npts = () => p.evaluate(() => ({ v: AH.S.data.points.v.filter(x => !x.init).length, a: AH.S.data.points.a.filter(x => !x.init).length }));
 

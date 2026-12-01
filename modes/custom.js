@@ -1,7 +1,7 @@
 // カスタム：設計軸を自由に組み合わせる（先行研究にない組み合わせも作れる）
 (() => {
   const { S, pen, video } = AH;
-  const { opts, follower, h, stored, shown, nowRow, armHint, squareVal, circleVal, drawSquareFrame, drawCircleFrame, posColor, ringOf, showRing, drawTrailLine, GRID_PAD, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail, secStrip, placeNow, nineRow, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
+  const { opts, follower, h, stored, shown, nowRow, armHint, squareVal, circleVal, drawSquareFrame, drawCircleFrame, posColor, ringOf, showRing, drawTrailLine, GRID_PAD, barRange, barX, barFrac, drawBar, FT_PAD, drawFeeltraceFrame, drawShrinkTrail, drawWritingRing, RCEA_PAD, drawRceaFrame, drawRceaThumb, EMUJOY_PAD, DARMA_PAD, drawEmujoyDot, drawDarmaMarks, darmaStatus, carmaRange, drawCarmaBar, drawRankTrace, drawAffectGrid, agReadout, HOLD_RATE, wheelStep, gridFx, trail, secStrip, placeNow, nineRow, xlTable, xlRef, cutBox, nvBox, autoNext, samRows, drawFace, heldRate, stick, sliders, rankPad } = AH.ui;
   const o = () => opts();
   const follow = follower();
   // インタフェース（rep）。grid・sam・buttons は1〜9の整数だけ、rank8 は変化の方向（相対イベント）
@@ -12,18 +12,25 @@
   // cuts：区間の区切り（fixed＝事前設定の区切り、sec1＝1秒固定。どちらも編集できない、self＝自分で区切る。Excel だけ）
   // curve：区間内で変化を使うか（on／off。Excel だけ）。選んだ区間だけ、区間の中の動きをグラフで入れる（core/curve.js）
   // curveInput：区間内で変化の入れ方（both＝描く・テンプレートの両方、draw＝描くだけ、template＝テンプレートだけ）
-  const DEF = { time: 'cont', rep: 'plane', input: 'mouse', dims: 'both', scale: 'abs', values: 'real', face: false, trail: true, color: false, border: false, autoNext: false, cuts: 'fixed', curve: 'off', curveInput: 'both' };
+  // look：見た目。インタフェースごとに、元の方式（先行研究）と同じ描き方を選ぶ（plain＝カスタムの標準）。顔・軌跡・色などのフィードバックとは別に選べる
+  //   円：feeltrace（とても〜の軸の語・感情語・縮む円の軌跡）・rcea（象限の色・白いつまみ）、四角：emujoy・darma（記録値の●と入力の○）、
+  //   スライダー（絶対）：throttle（キーの札・中立からの塗り）・carma（1〜9 の目盛りの数字）、スライダー（相対）：ranktrace（軌跡のグラフ）、
+  //   1〜9ボタン：key（大きな数値・キーの札・中立）、9×9グリッド：affectgrid（四隅の語・直前の区間のマス・区間の値）
+  const DEF = { time: 'cont', rep: 'plane', input: 'mouse', dims: 'both', scale: 'abs', values: 'real', look: 'plain', face: false, trail: true, color: false, border: false, autoNext: false, cuts: 'fixed', curve: 'off', curveInput: 'both' };
+  const looksOf = n => (n.rep === 'circle' ? [['feeltrace', 'FEELTRACE'], ['rcea', 'RCEA']] : n.rep === 'plane' ? [['emujoy', 'EMuJoy'], ['darma', 'DARMA']]
+    : n.rep === 'sliders' ? (n.time === 'cont' && n.scale === 'rel' ? [['ranktrace', 'RankTrace']] : [['throttle', 'FullThrottle'], ['carma', 'CARMA']])
+    : n.rep === 'buttons' ? [['key', 'テンキー']] : n.rep === 'grid' ? [['affectgrid', 'Affect Grid']] : []);
   const P = (t, r, i, extra = {}) => ({ ...DEF, time: t, rep: r, input: i, ...extra });
   const PRESETS = {
-    emujoy: ['EMuJoy', P('cont', 'plane', 'mouse', { face: true })],
-    feeltrace: ['FEELTRACE', P('cont', 'circle', 'mouse', { color: true })],
-    rcea: ['RCEA', P('cont', 'circle', 'mouse', { color: true, border: true, trail: false })],
-    darma: ['DARMA', P('cont', 'plane', 'gamepad', { trail: false })],
-    throttle: ['FullThrottle', P('cont', 'sliders', 'keyboard', { trail: false })],
-    carma: ['CARMA', P('cont', 'sliders', 'mouse', { dims: 'v', trail: false })],
-    ranktrace: ['RankTrace', P('cont', 'sliders', 'mouse', { dims: 'v', scale: 'rel', trail: false })],
-    key: ['テンキー', P('cont', 'buttons', 'keyboard', { trail: false })],
-    affectgrid: ['Affect Grid', P('disc', 'grid', 'mouse', { trail: false })],
+    emujoy: ['EMuJoy', P('cont', 'plane', 'mouse', { face: true, look: 'emujoy' })],
+    feeltrace: ['FEELTRACE', P('cont', 'circle', 'mouse', { color: true, look: 'feeltrace' })],
+    rcea: ['RCEA', P('cont', 'circle', 'mouse', { color: true, border: true, trail: false, look: 'rcea' })],
+    darma: ['DARMA', P('cont', 'plane', 'gamepad', { trail: false, look: 'darma' })],
+    throttle: ['FullThrottle', P('cont', 'sliders', 'keyboard', { trail: false, look: 'throttle' })],
+    carma: ['CARMA', P('cont', 'sliders', 'mouse', { dims: 'v', trail: false, look: 'carma' })],
+    ranktrace: ['RankTrace', P('cont', 'sliders', 'mouse', { dims: 'v', scale: 'rel', trail: false, look: 'ranktrace' })],
+    key: ['テンキー', P('cont', 'buttons', 'keyboard', { trail: false, look: 'key' })],
+    affectgrid: ['Affect Grid', P('disc', 'grid', 'mouse', { trail: false, look: 'affectgrid' })],
     sam: ['SAM', P('disc', 'sam', 'mouse', { trail: false })],
     affectrank: ['AffectRank', P('cont', 'rank8', 'mouse', { trail: false })],
     excel: ['Excel', P('disc', 'excel', 'keyboard', { values: 'int', trail: false })],
@@ -43,6 +50,7 @@
     if (n.values === 'curve') Object.assign(n, { values: 'real', curve: 'on' });   // 前の版の書き方（値の「区間内で変化」）
     if (n.rep !== 'excel') n.curve = 'off';
     if (!['both', 'draw', 'template'].includes(n.curveInput)) n.curveInput = 'both';
+    if (!looksOf(n).some(([k]) => k === n.look)) n.look = 'plain';   // そのインタフェースに無い見た目は標準
     return n;
   }
   const rank = () => o().rep === 'rank8';
@@ -115,6 +123,7 @@
   const act = () => (o().dims === 'both' ? ['v', 'a'] : [o().dims]);
   const pointType = () => o().time === 'disc' || nine(o().rep);
   const rel = () => o().scale === 'rel';
+  const look = () => o().look;
   // 値の刻みと1軸のときの固定：qv は値を刻みに合わせ（相対尺度はそのまま）、評価しない軸を 5 にする
   const other = () => (o().dims === 'v' ? 'a' : o().dims === 'a' ? 'v' : null);
   const q = x => (o().values === 'int' ? Math.round(x) : AH.r2(x));
@@ -132,6 +141,7 @@
   const slDev = () => o().rep === 'sliders' && o().time === 'cont' && !rel() && sl.on();
   const slIdx = ax => (act().length === 1 ? 0 : ax === 'v' ? 0 : 1);
   let c = null, g = null, rows = null, strip = null, note = null, table = null, memo = null, nvSync = null, ringBox = null;   // ringBox：別ウィンドウのときに画面枠の色を付ける入力の欄
+  let keyNow = {}, agNow = null, darmaStat = null;   // テンキー・Affect Grid・DARMA の見た目の表示
   let PAD = 26, fx = null;   // グリッドは数字（1〜9）を置くので外周を広げる（mount で決める）。fx：グリッドの入力の手応え（modes/_shared.js の gridFx。options.flash＝false で光らせない）
 
   function writeMode() {
@@ -197,6 +207,7 @@
     if (!xl()) sel('入力', 'input', inputs);
     sel('次元', 'dims', [['both', '2軸同時'], ['v', AH.ax('v').name + 'のみ'], ['a', AH.ax('a').name + 'のみ']]);
     if (o().rep === 'sliders' && o().time === 'cont') sel('尺度', 'scale', [['abs', '絶対（1〜9）'], ['rel', '相対（上下限なし）']]);
+    if (looksOf(o()).length) sel('見た目', 'look', [['plain', '標準'], ...looksOf(o())]);
     if (xl()) sel('区切り', 'cuts', [['fixed', '事前設定の区切り'], ['sec1', '1秒固定'], ['self', '自分で区切る']]);
     box.appendChild(grid);
     if (rank() || xl()) { note = h('div', { class: 'cfgNote' }, presetName()); box.appendChild(note); panel.appendChild(box); return; }   // 変化の方向と Excel にはフィードバックの欄がない
@@ -221,7 +232,8 @@
   function sliderVal(e) {
     const r = c.getBoundingClientRect();
     const ax = act().length === 1 ? act()[0] : (e.clientX - r.left < r.width / 2 ? 'v' : 'a');
-    return { ax, val: AH.clamp(q(1 + barFrac(c, e) * 8), 1, 9) };
+    const fr = look() === 'carma' ? (() => { const [y0, y1] = carmaRange(r.height); return 1 - (e.clientY - r.top - y0) / (y1 - y0); })() : barFrac(c, e);
+    return { ax, val: AH.clamp(q(1 + fr * 8), 1, 9) };
   }
   function bindCanvas() {
     c.addEventListener('pointerdown', e => {
@@ -255,14 +267,29 @@
     c.addEventListener('wheel', e => {
       if (o().rep !== 'sliders' || !rel()) return;
       e.preventDefault();
-      const r = c.getBoundingClientRect(), ax = act().length === 1 ? act()[0] : (e.clientX - r.left < r.width / 2 ? 'v' : 'a');
+      const r = c.getBoundingClientRect(), ax = act().length === 1 ? act()[0] : look() === 'ranktrace' ? (e.clientY - r.top < r.height / 2 ? 'v' : 'a') : (e.clientX - r.left < r.width / 2 ? 'v' : 'a');
       follow.touch();
       ctrl[ax] = AH.r2(ctrl[ax] + wheelStep(e));
     }, { passive: false });
   }
 
+  // スライダーの機器・キーの札（FullThrottle の見た目）
+  const barKeys = (ax, i) => (o().input === 'gamepad' || sl.owned(slIdx(ax)) ? 'スライダー' + (slIdx(ax) + 1) : o().input === 'keyboard' ? (ax === 'v' ? 'W / S' : '↑ / ↓') : '');
   function drawSliders(t, cv) {
     const w = c.clientWidth, H = c.clientHeight; g.clearRect(0, 0, w, H);
+    if (look() === 'ranktrace') {   // 軸ごとの軌跡のグラフを上下に並べる
+      const n = act().length;
+      act().forEach((ax, i) => drawRankTrace(g, 0, i * H / n, w, H / n, ax, t, cv[ax] ?? 0));
+      return;
+    }
+    if (look() === 'carma') { act().forEach((ax, i) => drawCarmaBar(g, H, barX(w, i, act().length), ax, cv[ax] ?? 5)); g.textAlign = 'left'; return; }
+    if (look() === 'throttle') {
+      act().forEach((ax, i) => {
+        const { name, hi, lo } = AH.ax(ax), [y0, y1] = barRange(H), Y = v => y1 - (v - 1) / 8 * (y1 - y0);
+        drawBar(g, H, barX(w, i, act().length), { name, keys: barKeys(ax, i), ends: true, hi, lo, Y, fill: true, val: cv[ax], col: AH.css(ax === 'v' ? '--axv' : '--axa'), digits: o().values === 'int' ? 0 : 2, side: i ? 1 : -1 });
+      });
+      g.textAlign = 'left'; return;
+    }
     const [y0, y1] = barRange(H);
     for (const [i, ax] of [[0, 'v'], [1, 'a']]) {
       if (!act().includes(ax)) continue;
@@ -278,8 +305,15 @@
   }
   function drawPlaneLike(t, cv) {
     const w = c.clientWidth; let X, Y;
-    if (o().rep === 'circle') {   // 円の枠とラベルは FEELTRACE と同じ（左右のラベルは縦書き）
+    const va = AH._.axesCurrent() === 'va';   // 感情語・四隅の語は VA のときだけ
+    if (o().rep === 'circle' && look() === 'feeltrace') ({ X, Y } = drawFeeltraceFrame(g, w, va));
+    else if (o().rep === 'circle' && look() === 'rcea') ({ X, Y } = drawRceaFrame(g, w, o().color));   // 位置の色は象限の色で示す
+    else if (o().rep === 'circle') {   // 円の枠とラベルは FEELTRACE と同じ（左右のラベルは縦書き）
       ({ X, Y } = drawCircleFrame(g, w, PAD, { cross: true, gap: 12 }));
+    } else if (o().rep === 'grid' && look() === 'affectgrid') {
+      const s = AH.curSec(), disc = o().time === 'disc', pv = disc ? S.data.cells.v[s - 1] : null, pa = disc ? S.data.cells.a[s - 1] : null;
+      drawAffectGrid(g, w, PAD, cv.v == null ? null : Math.round(cv.v), cv.a == null ? null : Math.round(cv.a), pv, pa, fx, va);
+      return;
     } else if (o().rep === 'grid') {
       const s9 = (w - PAD * 2) / 9; g.clearRect(0, 0, w, w);
       for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
@@ -294,11 +328,22 @@
     } else { const q = drawSquareFrame(g, c, PAD); X = q.X; Y = q.Y; }
     if (cv.v == null || cv.a == null) return;
     const ink = AH.isWriting() ? AH.css('--pen') : AH.css('--ink');
+    const fixOther = p => ({ ...p, ...(other() ? { [other()]: 5 } : {}) });
+    if (look() === 'feeltrace') {   // 縮む円の軌跡（軌跡を切ると今の位置だけ）。位置の色を切ると黒
+      const tr = o().trail && o().time === 'cont' ? trail(t, 2, 8, cv).map(fixOther) : [{ ...cv, age: 0 }];
+      if (o().face) { drawShrinkTrail(g, tr.slice(0, -1), X, Y, o().color ? null : AH.css('--ink')); drawFace(g, X(cv.v), Y(cv.a), cv.v, cv.a, o().color ? AH.rgba(AH.gradColor(cv.v, cv.a), 1) : ink); }
+      else drawShrinkTrail(g, tr, X, Y, o().color ? null : AH.css('--ink'));
+      if (AH.isWriting()) drawWritingRing(g, X(cv.v), Y(cv.a));
+      return;
+    }
     if (o().trail && o().time === 'cont') {
       // 軌跡の濃さは元の方式にそろえる：四角は EMuJoy（0.6）、円は FEELTRACE の縮む円の軌跡（0.5）
       drawTrailLine(g, trail(t, 1.5, 24, cv).map(p => ({ ...p, ...(other() ? { [other()]: 5 } : {}) })), X, Y, ink, o().rep === 'circle' ? 0.5 : 0.6);
     }
     const col = o().color ? posColor(cv.v, cv.a) : ink;   // 位置の色の濃さは FEELTRACE と同じ
+    if (look() === 'rcea' && !o().face) { drawRceaThumb(g, X(cv.v), Y(cv.a)); return; }
+    if (look() === 'darma' && !o().face) { drawDarmaMarks(g, { X, Y }, fixOther(stored(t)), joyMode() ? fixOther(stk().val()) : cv); return; }   // ○ は DARMA と同じくスティックの位置（触っていなければ中性）
+    if (look() === 'emujoy' && !o().face) { drawEmujoyDot(g, X(cv.v), Y(cv.a), col); return; }
     if (o().face) drawFace(g, X(cv.v), Y(cv.a), cv.v, cv.a, o().color ? AH.rgba(AH.gradColor(cv.v, cv.a), 1) : ink);
     else { g.fillStyle = col; g.beginPath(); g.arc(X(cv.v), Y(cv.a), 8, 0, 7); g.fill(); if (AH.isWriting()) { g.strokeStyle = ink; g.lineWidth = 2; g.stroke(); } }
   }
@@ -342,7 +387,7 @@
     mount({ panel, overlay, under }) {
       Object.assign(S.meta.options, normalize(S.meta.options));
       config(panel);
-      rows = null; c = null; g = null; this._rank = null; this._now = null; strip = null; table = null; memo = null; nvSync = null; ringBox = null;
+      rows = null; keyNow = {}; agNow = null; darmaStat = null; c = null; g = null; this._rank = null; this._now = null; strip = null; table = null; memo = null; nvSync = null; ringBox = null;
       if (rank()) { this._rank = rankPad(panel, act()); return; }
       if (xl()) {
         table = xlTable(under, act(), o().values === 'real', curve());
@@ -356,17 +401,22 @@
       if (o().rep === 'sam' || o().rep === 'buttons') {
         if (o().rep === 'sam') { const sb = h('div', { class: 'planeBox sam' }); rows = samRows(sb, (ax, i) => pointAction({ [ax]: i }), act()); panel.appendChild(sb); ringBox = sb; }
         else {
-          rows = {};
-          for (const ax of ['v', 'a']) if (act().includes(ax)) rows[ax] = nineRow(box, ax, i => pointAction({ [ax]: i })).keys;
+          rows = {}; keyNow = {};
+          const kl = look() === 'key', keys = { v: o().input === 'keyboard' ? 'キー 1〜9' : '', a: o().input === 'keyboard' ? 'Shift+1〜9' : '' };   // テンキーの見た目：大きな数値・キーの札・中立
+          for (const ax of ['v', 'a']) if (act().includes(ax)) { const r = nineRow(box, ax, i => pointAction({ [ax]: i }), kl ? { keys: keys[ax], now: true, mid: true } : {}); rows[ax] = r.keys; if (kl) keyNow[ax] = r.row.querySelector('.now'); }
         }
       } else {
-        c = h('canvas', { class: o().rep === 'sliders' ? 'bars' : 'plane', 'aria-label': REPS[o().rep] });
+        c = h('canvas', { class: o().rep === 'sliders' ? (look() === 'ranktrace' ? 'trace' : 'bars') : 'plane', 'aria-label': REPS[o().rep] });
         box.appendChild(c); bindCanvas();
-        PAD = o().rep === 'grid' ? GRID_PAD : 26; fx = o().rep === 'grid' ? gridFx(c, () => PAD) : null;
+        PAD = o().rep === 'grid' ? GRID_PAD : ({ feeltrace: FT_PAD, rcea: RCEA_PAD, emujoy: EMUJOY_PAD, darma: DARMA_PAD })[look()] || 26; fx = o().rep === 'grid' ? gridFx(c, () => PAD) : null;
       }
       panel.appendChild(box); ringBox = ringBox || box;
       const nr = nowRow(box); this._now = nr;
-      if (rel()) box.querySelector('.nowRow').hidden = true;   // 相対尺度では数値を見せない
+      // 数値を見せない：相対尺度、元の方式が数値の欄を持たない見た目（スライダー・テンキー）。Affect Grid の見た目は区間の値の表示に替える
+      if (rel() || ['throttle', 'carma', 'ranktrace', 'key'].includes(look())) box.querySelector('.nowRow').hidden = true;
+      agNow = null; darmaStat = null;
+      if (look() === 'affectgrid' && o().time === 'disc') { box.querySelector('.nowRow').hidden = true; agNow = h('div', { class: 'nowRow agNow' }, ''); box.appendChild(agNow); }
+      if (look() === 'darma' && o().input === 'gamepad') { darmaStat = h('div', { class: 'opts' }); box.appendChild(darmaStat); }
       strip = o().time === 'disc' ? secStrip(under) : null;
     },
     resize() { if (c) g = AH.fitCanvas(c); },
@@ -411,6 +461,9 @@
       const c0 = cur(t), cv = c0.v == null || c0.a == null ? { ...c0, ...(other() ? { [other()]: 5 } : {}) } : qv(c0);   // 区間の未入力（null）は刻みを合わせず固定だけ
       if (c && g) { if (o().rep === 'sliders') drawSliders(t, cv); else drawPlaneLike(t, cv); }
       if (rows) for (const ax of Object.keys(rows)) for (const b of rows[ax].children) b.classList.toggle('on', cv[ax] != null && +b.dataset.v === Math.round(cv[ax]));
+      for (const ax of Object.keys(keyNow)) { const x = cv[ax] == null ? '–' : String(cv[ax]); if (keyNow[ax].textContent !== x) keyNow[ax].textContent = x; }
+      if (agNow) { const s = AH.curSec(); agNow.innerHTML = agReadout(s, S.data.cells.v[s], S.data.cells.a[s]); }
+      if (darmaStat) darmaStat.textContent = darmaStatus(AH.padJoy());
       if (this._now) this._now({ v: cv.v ?? NaN, a: cv.a ?? NaN });
       // 画面枠の色：動画の枠（別ウィンドウのときは入力の欄の枠。RCEA と同じ）
       showRing(o().border && cv.v != null && cv.a != null && !rel() ? ringOf(cv.v, cv.a) : '', ringBox);
