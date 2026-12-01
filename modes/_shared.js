@@ -614,6 +614,15 @@
     parent.appendChild(box);
   }
 
+  // 変化の入力のボタン（変化ボタン・8方向ボタン）を押したら 350 ms 光らせる
+  const flashHit = b => { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 350); };
+  // 直近 5 件の変化の入力を新しい順に一覧にする（変化ボタン・8方向ボタン）。label(x) は 1 件の名前。
+  // head は一覧の上に足す行、none は 1 件も無いときの行
+  function recentEvents(list, label, head = '', none = '') {
+    const ev = S.data.events.slice(-5).reverse();
+    list.innerHTML = head + (ev.length ? ev.map(x => `<div>${AH.fmt(x.t)}　${label(x)}</div>`).join('') : none);
+  }
+
   // AffectRank の8方向ボタン（AffectRank・カスタム）。axes が1軸なら、その軸だけが変わる2方向にする。
   // [ラベル, dv, da, テンキー]。返り値の onKey(e) はテンキーと Backspace（直近の入力の削除）を処理する
   const RANK_DIRS = [['覚醒', 0, 1, 'Numpad8'], ['覚醒・快', 1, 1, 'Numpad9'], ['快', 1, 0, 'Numpad6'], ['非覚醒・快', 1, -1, 'Numpad3'],
@@ -621,7 +630,7 @@
   function rankPad(parent, axes = ['v', 'a']) {
     const dirs = RANK_DIRS.filter(d => (axes.includes('v') || !d[1]) && (axes.includes('a') || !d[2]));
     const btns = {}, box = h('div', { class: 'planeBox' }), pl = h('div', { class: 'arPlane' });
-    const fire = (d, byPad = false) => { AH.addEvent({ label: d[0], dv: d[1], da: d[2], source: byPad ? 'gamepad' : 'input' }); const b = btns[d[0]]; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 350); };
+    const fire = (d, byPad = false) => { AH.addEvent({ label: d[0], dv: d[1], da: d[2], source: byPad ? 'gamepad' : 'input' }); flashHit(btns[d[0]]); };
     // ジョイスティック：FIRE まで倒すと、いちばん近い方向を1回入れる。REARM の内側に戻すまで次は入らない（倒したままで連打にならない）
     const FIRE = 0.7, REARM = 0.3; let ready = true;
     if (axes.includes('v')) pl.appendChild(h('div', { class: 'arAxis h' }));
@@ -648,15 +657,12 @@
         if (e.code === 'Backspace') { AH.deleteEventBefore(AH.vt()); return true; }
         return false;
       },
-      update() {
-        const ev = S.data.events.slice(-5).reverse();
-        list.innerHTML = ev.length ? ev.map(x => `<div>${AH.fmt(x.t)}　${x.label}</div>`).join('') : '<div class="muted">まだ入力がありません</div>';
-      },
+      update() { recentEvents(list, x => x.label, '', '<div class="muted">まだ入力がありません</div>'); },
     };
   }
 
   AH.ui = {
     opts, live, follower, h, stored, shown, nowRow, toggle, armHint, square, squareVal, circleVal, bindHold, planeCanvas, drawSquareFrame, circleGeom, drawCircleFrame, strength, posColor, drawTrailLine, gridCircle, gridBar, barRange, barX, barFrac, drawBar, HOLD_RATE, wheelStep, gridFx, trail,
-    secStrip, lockNote, placeNow, nineRow, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, dead, stick, sliders, passSelector, rankPad,
+    secStrip, lockNote, placeNow, nineRow, xlTable, cellSec, setCellSec, xlRef, cutBox, nvBox, setBoth, autoNext, samSrc, SAM_IMG, manikin, samFig, samRows, drawFace, heldRate, dead, stick, sliders, passSelector, flashHit, recentEvents, rankPad,
   };
 })();
