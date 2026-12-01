@@ -49,7 +49,7 @@
   // ---------- 評価区間の欄：発声者の区切りを読み込む ----------
   // 開いている動画と同じ名前（無ければ同じ大きさ）の結果を選ぶ。どれも違えば確かめてから当てる。取り消し（Ctrl+Z）で戻せる
   async function loadForVideo(files) {
-    if (!S.meta.duration) { _.hintMsg('先に動画を開いてください'); return; }
+    if (!S.meta.duration) { _.hint('先に動画を開いてください'); return; }
     let list = [];
     try { for (const f of files) list.push(...await readSpeaker(f)); } catch (err) { alert('発声者の結果を読めません：' + err.message); return; }
     const size = +(S.videoSig || '').split(':')[0] || null;

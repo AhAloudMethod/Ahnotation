@@ -15,7 +15,7 @@
     if (!S.data || !S.meta.novoice_preset || !_.M || _.M.model !== 'table') return;
     for (let s = 0; s < _.nSec(); s++) if (novoiceLocked(s)) for (const ax of ['v', 'a']) if (S.data.cells[ax][s] !== 0) S.data.cells[ax][s] = 0;
   }
-  const lockedHint = () => _.hintMsg('この区間は発声なし（事前設定）です。変えられません');
+  const lockedHint = () => _.hint('この区間は発声なし（事前設定）です。変えられません');
   function setCell(axis, s, val, how = 'input') {
     if (_.reviewing()) return false;   // 視聴の間は値を変えない
     if (novoiceLocked(s)) { lockedHint(); return false; }

@@ -7,6 +7,7 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
 // 案内の消える時間の setTimeout を控える。window.__fire() で控えた最後の分を呼ぶ
 const PROBE = () => {
   const st = window.setTimeout;
+  window.__realTimeout = () => { window.setTimeout = st; };
   window.__tm = [];
   window.setTimeout = (cb, ms, ...a) => {
     if (![2500, 3000, 8000].includes(ms)) return st(cb, ms, ...a);
@@ -41,12 +42,12 @@ const PROBE = () => {
     check('armHint：渡した文言', shown(b, 'ホイールで上下させます', false, 2500), JSON.stringify(b));
     await p.close();
   }
-  // 2. 区切りの案内（core/range.js の hintMsg）と評価区間外の入力（inputSec）
+  // 2. 区切りの案内（core/range.js の addCut。すでにある区切りに置く）と評価区間外の入力（inputSec）
   {
     const p = await open('excel');
-    const a = await p.evaluate(() => { document.getElementById('hint').classList.add('ok'); AH._.hintMsg('すでに区切りがあります'); return window.__last(); });
+    const a = await p.evaluate(() => { document.getElementById('hint').classList.add('ok'); AH._.setRange({ edges: null, start: 0, count: 4, bin: 1, target: 4 }); AH._.addCut(1); return window.__last(); });
     const fa = await p.evaluate(() => window.__fire());
-    check('hintMsg：文言・ok なし・2500 ms で消える', shown(a, 'すでに区切りがあります', false, 2500) && fa.hidden, JSON.stringify([a, fa]));
+    check('区切り：文言・ok なし・2500 ms で消える', shown(a, 'すでに区切りがあります', false, 2500) && fa.hidden, JSON.stringify([a, fa]));
     const b = await p.evaluate(async () => {
       AH._.setRange({ start: 2, count: 3, bin: 1, target: 5 });
       AH.seekTo(0.5); await new Promise(r => requestAnimationFrame(r));
@@ -81,6 +82,20 @@ const PROBE = () => {
     const b = await p.evaluate(() => window.__last());
     const fb = await p.evaluate(() => window.__fire());
     check('notify：使わなかったファイルがあれば ok なし・8000 ms', !!b && !b.ok && b.ms === 8000 && b.text.includes('使わなかったもの') && fb.hidden, JSON.stringify([b, fb]));
+    await p.close();
+  }
+
+  // 5. 案内を続けて出すと、前の案内の時間で後の案内を早く消さない（実際の時間で待つ）
+  {
+    const p = await open('excel');
+    await p.evaluate(() => { window.__realTimeout(); AH.ui.armHint(); });
+    await p.waitForTimeout(1500);
+    await p.evaluate(() => { AH._.setRange({ edges: null, start: 0, count: 4, bin: 1, target: 4 }); AH._.addCut(1); });
+    await p.waitForTimeout(1500);   // 最初の案内から 3000 ms：前の案内の時間はもう過ぎている
+    const mid = await p.$eval('#hint', e => ({ hidden: e.hidden, text: e.textContent }));
+    await p.waitForTimeout(1500);   // 後の案内から 3000 ms
+    const end = await p.$eval('#hint', e => e.hidden);
+    check('続けて出した案内は、後の案内の時間まで出ている', !mid.hidden && mid.text === 'すでに区切りがあります' && end, JSON.stringify([mid, end]));
     await p.close();
   }
 

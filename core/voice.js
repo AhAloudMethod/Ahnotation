@@ -98,10 +98,7 @@
   }
 
   // ---------- 入力の反映 ----------
-  function toast(msg, kind = 'ok') {
-    const el = $('hint'); el.textContent = msg; el.hidden = false; el.classList.toggle('ok', kind === 'ok');
-    clearTimeout(toast.tm); toast.tm = setTimeout(() => { el.hidden = true; el.classList.remove('ok'); }, 2500);
-  }
+  const toast = (msg, kind = 'ok') => _.hint(msg, kind === 'ok');
   // 1軸だけを評価する状態か（CARMA・RankTrace の回、カスタムの1軸）
   function oneAxis() {
     const o = S.meta.options || {};

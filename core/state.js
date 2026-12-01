@@ -55,6 +55,13 @@ const AH = { _: {} };
     S.log.push({ wall_ms: wall(), video_t: vt(), type, axis: '', value: '', detail: '', ...extra });
     _.autosave();
   }
+  // 画面上部の案内（#hint）。ok はうまくいった知らせ（色を変える）。ms 後に消す。
+  // 消す時間は全体で 1 つだけ持つ（前の案内の時間が、後から出した案内を早く消さない）
+  let hintTm = 0;
+  function hint(msg, ok = false, ms = 2500) {
+    const el = $('hint'); el.textContent = msg; el.hidden = false; el.classList.toggle('ok', ok);
+    clearTimeout(hintTm); hintTm = setTimeout(() => { el.hidden = true; el.classList.remove('ok'); }, ms);
+  }
   const snapshot = () => JSON.parse(JSON.stringify(S.data));
   // 取り消し（Ctrl+Z）とやり直し（Ctrl+Y／Ctrl+Shift+Z）。新しく値を変えると、やり直しの履歴は消える
   // 履歴の1件には、そのときの評価区間（区切り）も添える（区間の値と区切りがずれずに戻る）
@@ -80,5 +87,5 @@ const AH = { _: {} };
     addLog('redo'); _.refresh();
   }
 
-  Object.assign(_, { isMac, mod, localizeKeys, FPS, SNAP, $, video, tl, tctx, modes, S, emptyData, model, isInt, wall, vt, r2, clamp, addLog, snapshot, undoPoint: () => entry(), pushUndo, undo, redo });
+  Object.assign(_, { isMac, mod, localizeKeys, FPS, SNAP, $, video, tl, tctx, modes, S, emptyData, model, isInt, wall, vt, r2, clamp, addLog, hint, snapshot, undoPoint: () => entry(), pushUndo, undo, redo });
 })();

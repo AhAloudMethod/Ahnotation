@@ -47,8 +47,7 @@
     parent.appendChild(l); return cb;
   }
   function armHint(msg = '記録オフです。B キー（またはゲームパッドのボタン0）で記録を始めます') {
-    const el = document.getElementById('hint'); el.classList.remove('ok'); el.textContent = msg; el.hidden = false;
-    clearTimeout(armHint.tm); armHint.tm = setTimeout(() => { el.hidden = true; }, 2500);
+    AH.hint(msg);
   }
   // 平面キャンバス：座標 ↔ 値（x=快度、y=覚醒度）
   function square(c, pad) { const w = c.clientWidth; return { x0: pad, y0: pad, s: w - pad * 2, X: v => pad + (v - 1) / 8 * (w - pad * 2), Y: a => pad + (1 - (a - 1) / 8) * (w - pad * 2) }; }
