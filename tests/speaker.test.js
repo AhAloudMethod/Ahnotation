@@ -70,8 +70,9 @@ fs.writeFileSync(ZIP4, makeZip([{ name: 'P05_renamed_custom_session.json', data:
   check('フォルダに無い録画は案内を出す', notes.some(m => m.includes('lost.mp4') && m.includes('ありません')), JSON.stringify(notes));
   check('名前を変えた録画には大きさで当て、案内を出す', rows.some(r => r.startsWith('P05_t02_本番.mp4') && r.includes('1.5〜9 秒')) && notes.some(m => m.includes('P05_t02_本番.mp4') && m.includes('大きさ')), JSON.stringify([rows, notes]));
   check('描き直しても欄の値と、開いていたタブを残す', await p.$eval('#es_rate', el => el.value) === '0.75' && await p.$eval('#esAdv', d => !d.hidden));
-  await p.click('#esSave'); await p.waitForTimeout(300);
-  const su = JSON.parse(fs.readFileSync(await downloads.find(d => d.suggestedFilename() === 'setup.json').path(), 'utf8').replace(/^﻿/, ''));
+  await p.click('#esSave');
+  for (let k = 0; k < 100 && !downloads.some(d => d.suggestedFilename() === 'setup.json'); k++) await p.waitForTimeout(100);   // 遅いマシン（CI）では 300 ms で届かなかった
+  const su =JSON.parse(fs.readFileSync(await downloads.find(d => d.suggestedFilename() === 'setup.json').path(), 'utf8').replace(/^﻿/, ''));
   const t = su.videos['take.mp4'];
   check('setup.json に区切り・列の表記・長さ・基準音声の録画を書く', !!t && JSON.stringify(t.edges) === '[1,3.5,6,10.5]' && t.label === 'countdown' && Math.abs(t.duration - 12) < 0.1 && t.refVideo === 'ref.mp4', JSON.stringify(t));
   check('取り込まなかった動画は setup.json の区間と novoice を残す', su.videos['a.mp4'] && su.videos['a.mp4'].end === 12 && JSON.stringify(su.videos['a.mp4'].novoice) === '[[2,3]]' && !su.videos['ref.mp4'], JSON.stringify(su.videos));
