@@ -18,16 +18,21 @@ const SERIAL = ['modes', 'listen', 'review', 'pad', 'controls', 'frame', 'vosk',
 const only = process.argv.slice(2);
 const BAD = [/\bFAIL\b/, /^\s*ERR /m, /ERRORS: (?!none)/, /errors: (?!none)/, /errs: '(?!none)/, /Error:/];
 const JOBS = Math.max(1, +process.env.AH_JOBS || 4);
+// 1 本の時間制限（秒）。AH_TIMEOUT で変えられ、0 なら制限しない。止まったテストもそこまでの出力を残す
+const TIMEOUT = process.env.AH_TIMEOUT === undefined ? 600 : +process.env.AH_TIMEOUT;
 
 // 1 本走らせ、終わったら出力をまとめて書く（並列でも出力が混ざらない）
 function run(name) {
   return new Promise(done => {
     const t0 = Date.now(), p = spawn(process.execPath, [path.join(__dirname, name + '.test.js')], { cwd: __dirname });
-    let text = '';
+    let text = '', timedOut = false;
     p.stdout.on('data', d => { text += d; }); p.stderr.on('data', d => { text += d; });
+    const timer = TIMEOUT > 0 && setTimeout(() => { timedOut = true; p.kill(); }, TIMEOUT * 1000);
     p.on('close', code => {
+      clearTimeout(timer);
+      if (timedOut) text += `TIMEOUT ${TIMEOUT} 秒たっても終わらないので打ち切った\n`;
       fs.writeFileSync(path.join(OUT, name + '.log'), text);
-      const bad = code !== 0 || BAD.some(re => re.test(text));
+      const bad = timedOut || code !== 0 || BAD.some(re => re.test(text));
       process.stdout.write(`\n##### ${name}（${((Date.now() - t0) / 1000).toFixed(0)} 秒）\n${text}>>> ${name}: ${bad ? 'NG' : 'ok'}\n`);
       done(bad);
     });

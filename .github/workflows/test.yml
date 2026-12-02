@@ -7,6 +7,10 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      tests:
+        description: 走らせるテストの名前（空白区切り．空なら全部）
+        default: ''
 
 jobs:
   test:
@@ -24,7 +28,7 @@ jobs:
       - name: npm test
         run: |
           $env:Path = "C:\ProgramData\chocolatey\bin;$env:Path"
-          npm test
+          node tests/run-all.js ${{ inputs.tests }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
