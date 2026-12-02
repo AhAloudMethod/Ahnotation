@@ -69,7 +69,9 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
   // 3. 人の声（合成音声「快度、七」「三秒、覚醒度、二」）の動画：声のあるところだけ F0 が出る
   {
     const wav = path.join(__dirname, 'fixtures', 'voice.wav'), mp4 = path.join(OUT, 'voice.mp4');
-    const ok = fs.existsSync(wav) && spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=320x180:r=15', '-i', wav, '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', mp4]).status === 0;
+    // 映像の長さは音声に合わせて与える（長さの無い color と -shortest だけだと、ffmpeg 9.1 では終わらなかった）
+    const wavSec = f => { const b = fs.readFileSync(f), i = b.indexOf('data'); return b.readUInt32LE(i + 4) / b.readUInt32LE(28); };
+    const ok = fs.existsSync(wav) && spawnSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=gray:s=320x180:r=15:d=${wavSec(wav).toFixed(3)}`, '-i', wav, '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', mp4], { timeout: 60000 }).status === 0;
     if (!ok) console.log('skip  人の声の F0（tests/fixtures/voice.wav か ffmpeg がありません）');
     else {
       const p = await open(mp4);
