@@ -1,0 +1,32 @@
+# npm test を GitHub のマシンで走らせる．手元の PC で全部のテストを回すと重いため．
+# Windows のランナーには Edge が既定のパスに入っているので，tests/_env.js の既定のまま動く．
+name: test
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # f0・fps-file・refvideo のテストが ffmpeg で動画を作る（無いと飛ばす）
+      - run: choco install ffmpeg -y --no-progress
+      - name: npm test
+        run: |
+          $env:Path = "C:\ProgramData\chocolatey\bin;$env:Path"
+          npm test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-logs
+          path: tests/out/
