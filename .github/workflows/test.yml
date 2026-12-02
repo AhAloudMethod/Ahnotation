@@ -3,9 +3,9 @@
 name: test
 
 on:
+  # pull_request も付けると，PR のあるブランチでは push のたびに 2 本走るので push だけにする
   push:
     branches: ['**']
-  pull_request:
   workflow_dispatch:
     inputs:
       tests:

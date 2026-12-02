@@ -13,4 +13,11 @@ const OUT = process.env.AH_OUT ? path.resolve(process.env.AH_OUT) : path.join(__
 fs.mkdirSync(OUT, { recursive: true });
 const out = name => path.join(OUT, name);
 
-module.exports = { ROOT, URL, VID, BROWSER, OUT, out };
+// ダウンロードの一覧（page.on('download') で貯めたもの）に名前の合うものが届くまで待つ（既定 10 秒）。遅いマシン（CI）では数百 ms では届かない
+const waitDownload = async (downloads, name, ms = 10000) => {
+  const hit = () => downloads.find(d => typeof name === 'function' ? name(d.suggestedFilename()) : d.suggestedFilename() === name);
+  for (let t = 0; t < ms && !hit(); t += 100) await new Promise(r => setTimeout(r, 100));
+  return hit();
+};
+
+module.exports = { ROOT, URL, VID, BROWSER, OUT, out, waitDownload };
