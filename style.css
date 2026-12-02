@@ -171,13 +171,13 @@ canvas.trace{width:100%;height:280px;display:block;cursor:ns-resize}
 .rgPanel .segList{display:flex;flex-wrap:wrap;gap:4px;max-height:160px;overflow-y:auto}
 .rgPanel .segList button{font-variant-numeric:tabular-nums;padding:2px 6px}
 #vidSize{width:110px !important;padding:0 !important;border:0 !important;vertical-align:middle}
-/* 設定：「基本」は1列、「高度な設定」は3列（表示・再生／声の入力／コントローラー・色）。画面の高さに収め、はみ出す分はパネルの中でスクロール */
+/* 設定：「基本」と「コントローラー」は1列、「高度な設定」は3列（表示・再生／声の入力／色）。画面の高さに収め、はみ出す分はパネルの中でスクロール */
 .rgPanel.setPanel{width:min(360px,96vw)}
 .rgPanel.setPanel.adv{width:min(980px,96vw)}
 .setTabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding-bottom:8px}
-.setBasic{display:grid;gap:6px}
+.setBasic,.setPad,.padBox{display:grid;gap:6px}
 .setAdv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px;align-items:start}
-.setBasic[hidden],.setAdv[hidden]{display:none}
+.setBasic[hidden],.setPad[hidden],.setAdv[hidden]{display:none}
 .setCol{display:grid;gap:6px;align-content:start;min-width:0}
 .setCol>.sub:first-of-type{border-top:0;padding-top:0}
 @media (max-width:900px){.setAdv{grid-template-columns:1fr}}

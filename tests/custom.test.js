@@ -207,6 +207,119 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.close();
   }
 
+  // ---- 4c. カスタムの Excel：セルの外の数字キーは専用の Excel と同じ（0 も入り、最後の行に入れ、Backspace では消さない） ----
+  {
+    const p = await open('custom');
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ahann_range')) localStorage.removeItem(k); AH._.setRange({ start: 0, bin: 1, count: 12, target: 12, edges: null }); });
+    await p.selectOption('.cfg > select', 'excel'); await p.waitForTimeout(200);
+    const outside = async (t, key) => { await p.evaluate(t => { document.activeElement.blur(); AH.seekTo(t); }, t); await p.waitForTimeout(150); await p.keyboard.press(key); await p.waitForTimeout(100); };
+    await outside(2.5, 'Digit0');
+    const zero = await p.evaluate(() => ({ v: AH.S.data.cells.v[2] ?? null, a: AH.S.data.cells.a[2] ?? null, focus: document.activeElement.dataset.s ?? null }));
+    await p.keyboard.press('Escape');
+    await p.click('input[data-ax=a][data-s="0"]'); await p.keyboard.type('3'); await p.keyboard.press('Escape');
+    await outside(3.5, 'Digit7');
+    const lastRow = await p.evaluate(() => ({ v: AH.S.data.cells.v[3] ?? null, a: AH.S.data.cells.a[3] ?? null, focus: [document.activeElement.dataset.ax, document.activeElement.dataset.s] }));
+    await p.keyboard.press('Escape');
+    await outside(3.5, 'Backspace');
+    const bs = await p.evaluate(() => AH.S.data.cells.a[3] ?? null);
+    check('カスタムの Excel：セルの外で 0 を押すと今の区間を発声なし（両軸 0）にしてセルに移る', zero.v === 0 && zero.a === 0 && zero.focus === '2', JSON.stringify(zero));
+    check('カスタムの Excel：セルの外の数字は最後に入れていた行に入る', lastRow.v === null && lastRow.a === 7 && lastRow.focus.join() === 'a,3', JSON.stringify(lastRow));
+    check('カスタムの Excel：セルの外の Backspace では区間を消さない（専用の Excel と同じ）', bs === 7, String(bs));
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ahann_range')) localStorage.removeItem(k); });
+    await p.close();
+  }
+
+  // ---- 4d. スライダー×相対はゲームパッドを選べない（動く入力が無い） ----
+  {
+    const p = await open('custom');
+    await pick(p, 'インタフェース', 'sliders'); await pick(p, '入力', 'gamepad'); await pick(p, '尺度', 'rel');
+    const r = await p.evaluate(() => ({ input: AH.S.meta.options.input, opts: [...document.querySelector('select[aria-label=入力]').options].map(x => x.value) }));
+    const n = await p.evaluate(() => { AH.S.meta.options.input = 'gamepad'; AH.remount(); return AH.S.meta.options.input; });
+    check('スライダー×相対：ゲームパッドはマウスに戻し、選択肢に出さない（保存した設定から読んでも）', r.input === 'mouse' && !r.opts.includes('gamepad') && n === 'mouse', JSON.stringify({ r, n }));
+    await p.close();
+  }
+
+  // ---- 4e. グリッドの外のクリックは無視する（Affect Grid と同じ） ----
+  {
+    const p = await open('custom');
+    await pick(p, 'インタフェース', 'grid'); await pick(p, '時間', 'disc');
+    await p.evaluate(() => { AH._.setRange({ start: 0, bin: 1, count: 12, target: 12, edges: null }); AH.seekTo(0.5); }); await p.waitForTimeout(150);
+    // 画面の配置によっては区間の帯が重なるので、キャンバスに直接押す
+    const press = (fx, fy) => p.evaluate(([fx, fy]) => { const c = document.querySelector('canvas.plane'), r = c.getBoundingClientRect(); c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientX: r.left + r.width * fx, clientY: r.top + r.height * fy })); }, [fx, fy]).then(() => p.waitForTimeout(100));
+    const cell = () => p.evaluate(() => [AH.S.data.cells.v[0] ?? null, AH.S.data.cells.a[0] ?? null]);
+    await press(0.02, 0.5); const out = await cell();   // 左の外周（数字の欄）
+    await press(0.5, 0.5); const inn = await cell();
+    check('カスタムのグリッド：外周のクリックは入れず、マスのクリックは入れる', JSON.stringify(out) === '[null,null]' && JSON.stringify(inn) === '[5,5]', JSON.stringify({ out, inn }));
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ahann_range')) localStorage.removeItem(k); });
+    await p.close();
+  }
+
+  // ---- 4f. 画面枠の色：別ウィンドウ（pip）のときは入力の欄の枠に付ける（RCEA と同じ） ----
+  {
+    const p = await open('custom');
+    const lab = p.locator('.cfg .opts label', { hasText: '画面枠の色' });
+    await lab.locator('input').check(); await p.waitForTimeout(150);
+    await p.evaluate(() => { AH.S.data.points.v[0].val = 9; AH.S.data.points.a[0].val = 9; AH.refresh(); }); await p.waitForTimeout(150);
+    const shadow = () => p.evaluate(() => ({ stage: document.getElementById('stage').style.boxShadow, box: document.querySelector('canvas.plane').parentNode.style.boxShadow }));
+    const normal = await shadow();
+    await p.evaluate(() => { document.body.classList.add('pip'); AH.refresh(); }); await p.waitForTimeout(150);
+    const pip = await shadow();
+    check('カスタムの画面枠の色：普段は動画の枠、別ウィンドウのときは入力の欄の枠', /rgb/.test(normal.stage) && !normal.box && !pip.stage && /rgb/.test(pip.box), JSON.stringify({ normal, pip }));
+    await p.close();
+  }
+
+  // ---- 4e. 軸の組 PANA：カスタムの SAM の絵・8方向ボタンは軸の名前を出す（専用の SAM・AffectRank は VA のまま） ----
+  {
+    const p = await open('custom');
+    await p.evaluate(() => AH._.setAxes('pana', true));
+    const samOf = () => p.evaluate(() => [...document.querySelectorAll('.samRow')].map(r => [r.querySelector('.samHead').textContent, ...[...r.querySelectorAll('.ends span')].map(s => s.textContent)]));
+    await p.selectOption('.cfg > select', 'sam'); await p.waitForTimeout(150);
+    const sam = await samOf();
+    await p.selectOption('.cfg > select', 'affectrank'); await p.waitForTimeout(150);
+    const rk = await p.evaluate(() => [...document.querySelectorAll('.arBtn')].map(b => b.title));
+    await p.evaluate(() => AH.seekTo(3)); await p.waitForTimeout(100);
+    await p.keyboard.press('Numpad9');
+    const ev = await p.evaluate(() => AH.S.data.events.map(e => [e.label, e.dv, e.da]));
+    await p.selectOption('#mode', 'sam'); await p.waitForTimeout(150);
+    const samVa = await samOf();
+    await p.selectOption('#mode', 'affectrank'); await p.waitForTimeout(150);
+    const rkVa = await p.evaluate(() => [...document.querySelectorAll('.arBtn')].map(b => b.title));
+    await p.evaluate(() => AH._.setAxes('va', true));
+    check('PANA：カスタムの SAM の行は軸の名前と両端', JSON.stringify(sam) === '[["ポジティブ","ポジティブ低","ポジティブ高"],["ネガティブ","ネガティブ低","ネガティブ高"]]', JSON.stringify(sam));
+    check('PANA：カスタムの 8 方向ボタンは軸の両端の語（縦・横の順）で、方向は変わらない', rk[0] === 'ネガティブ高' && rk[1] === 'ネガティブ高・ポジティブ高' && rk[4] === 'ネガティブ低' && JSON.stringify(ev) === '[["ネガティブ高・ポジティブ高",1,1]]', JSON.stringify({ rk, ev }));
+    check('PANA でも専用の SAM・AffectRank は VA の語のまま', JSON.stringify(samVa) === '[["快度","不快","快"],["覚醒度","眠気","覚醒"]]' && rkVa.join() === '覚醒,覚醒・快,快,非覚醒・快,非覚醒,非覚醒・不快,不快,覚醒・不快', JSON.stringify({ samVa, rkVa }));
+    await p.close();
+  }
+
+  // ---- 4f. 設定の操作ログ（option）の detail は AH.setOption と同じ k=v ----
+  {
+    const p = await open('custom');
+    await pick(p, 'インタフェース', 'circle'); await pick(p, '時間', 'disc');
+    await p.check('text=入力後に次の区間へ'); await p.waitForTimeout(100);
+    await p.selectOption('.cfg > select', 'key'); await p.waitForTimeout(150);
+    const r = await p.evaluate(() => ({ log: AH.S.log.filter(x => x.type === 'option').map(x => x.detail), autoNext: AH.S.meta.options.autoNext }));
+    check('カスタムの設定の操作ログは k=v（プリセットは k=v を空白で並べる）',
+      r.log[0] === 'rep=circle' && r.log[1] === 'time=disc' && r.log[2] === 'autoNext=true' && /^time=cont rep=buttons input=keyboard /.test(r.log[3]), JSON.stringify(r));
+    await p.close();
+  }
+
+  // ---- 4d. テンキーのプリセット：数字キーの変化点と操作ログ（input・input_same）が専用のテンキーと同じ ----
+  {
+    const run = async (mode, preset) => {
+      const p = await open(mode);
+      if (preset) { await p.selectOption('.cfg > select', preset); await p.waitForTimeout(150); await p.evaluate(() => document.activeElement.blur()); }
+      await p.evaluate(() => { AH.seekTo(2); AH.S.log.length = 0; }); await p.waitForTimeout(150);
+      await p.keyboard.press('Digit7'); await p.keyboard.press('Digit7'); await p.keyboard.press('Shift+Digit3');
+      await p.click('.axis.a .keys button[data-v="3"]');
+      const r = await p.evaluate(() => ({ v: AH.S.data.points.v.map(x => [x.t, x.val]), a: AH.S.data.points.a.map(x => [x.t, x.val]),
+        log: AH.S.log.filter(x => /^input/.test(x.type)).map(x => [x.type, x.axis, x.value]) }));
+      await p.close(); return r;
+    };
+    const key = await run('key'), cus = await run('custom', 'key');
+    check('カスタムのテンキーのプリセット：変化点と操作ログ（同じ値は input_same）が専用のテンキーと同じ',
+      JSON.stringify(key) === JSON.stringify(cus) && key.log.some(x => x[0] === 'input_same'), JSON.stringify({ key, cus }));
+  }
+
   // ---- 5. 変化ボタン ----
   {
     const p = await open('change');

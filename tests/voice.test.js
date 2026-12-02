@@ -103,6 +103,18 @@ const FAKE = () => {
     await p.close();
   }
 
+  // 4b. カスタムの次元を 1 軸にしたときはその軸だけに入る。2軸の方式は options に axis があっても両方に入る
+  {
+    const p = await open('custom');
+    const one = await p.evaluate(() => { AH.setOption('dims', 'a'); AH._.applyVoice({ v: 7, a: 3 }, 1, 'x'); return [AH.S.data.points.v.length, AH.valueAt('a', 1.01)]; });
+    check('カスタムの1軸（覚醒度のみ）は覚醒度だけに入る', one.join() === '1,3', one.join());
+    await p.close();
+    const q = await open('emujoy');
+    const two = await q.evaluate(() => { AH.S.meta.options.axis = 'a'; AH._.applyVoice({ v: 7, a: 3 }, 1, 'x'); return [AH.valueAt('v', 1.01), AH.valueAt('a', 1.01)]; });
+    check('2軸の方式は options に axis があっても両方に入る', two.join() === '7,3', two.join());
+    await q.close();
+  }
+
   // 5. 上下限のない方式（RankTrace）は入れない。音声をオフにすると聞き取らない
   {
     const p = await open('ranktrace');
@@ -225,6 +237,9 @@ const FAKE = () => {
     await say(p, 'よくわからない', true);
     const hist = await p.$$eval('#voiceHist li', li => li.map(x => x.textContent));
     check('聞き取りの履歴を表示する（新しい順）', hist.length === 2 && /よくわからない.*読めず/.test(hist[0]) && /快度8.*快度8/.test(hist[1]), JSON.stringify(hist));
+    // 履歴の軸名は今の軸の組の名前（トーストと同じ）
+    const h2 = await p.evaluate(() => { AH._.setAxes('pana', true); AH._.applyVoice({ v: 3, a: 6 }, 2, 'x'); const t = document.querySelector('#voiceHist li').textContent; AH._.setAxes('va', true); return t; });
+    check('聞き取りの履歴の軸名は今の軸の組の名前', /ポジティブ3 ネガティブ6$/.test(h2), h2);
     await p.close();
   }
 

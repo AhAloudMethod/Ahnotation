@@ -2,7 +2,11 @@
 // 定義は docs/superpowers/specs/2026-11-20-behavior-metrics-design.md．Node の標準モジュールと lib.js だけを使う
 const { csvParse } = require('./lib');
 
+// 方式の分類は modes/*.js の定義の写し（配る ツール/ には modes/ が無い）．一致は tests/metrics.test.js で確かめる．
+// 連続の方式：model が 'series' で，記録オンの間に書き込む（writeAxes がある）もの．custom は family で options から決める
 const CONT_MODES = new Set(['carma', 'darma', 'ranktrace', 'throttle', 'emujoy', 'feeltrace', 'rcea', 'halolight']);
+// 値の初期値（定義の init）．上下限の無い（unbounded）ranktrace だけ 0
+const initOf = mode => (mode === 'ranktrace' ? 0 : 5);
 const STILL_WINDOW = 0.5;   // 止めていたかを見る窓（動画の秒）
 
 // 方式の分類：'discrete'（区間ごと）・'continuous'（記録オンの間に書き込む）・null（対象外）
@@ -16,7 +20,7 @@ function family(mode, o = {}) {
   return CONT_MODES.has(mode) ? 'continuous' : null;
 }
 
-// 評価区間の区切り [開始, 区切り…, 終了]（core/range.js の edgesNow と rangeEnd と同じ）
+// 評価区間の区切り [開始, 区切り…, 終了]（core/range.js の edgesNow と rangeEnd の写し．edgesNow と違い小数 4 桁に丸めない．一致は tests/metrics.test.js で確かめる）
 function edgesOf(r) {
   if (!r) return null;
   if (Array.isArray(r.edges)) return r.edges.map(Number);
@@ -211,7 +215,7 @@ function continuous(strokes, opts) {
 }
 
 // ---------- 最終的な値の時系列（連続の方式） ----------
-// 上書きの仕方は core/stroke.js の overwriteTo・restoreAfter，値の引き方は core/series.js の idxAt と同じ
+// 上書きの仕方は core/stroke.js の overwriteTo・restoreAfter，値の引き方は core/series.js の idxAt・valueIn の写し（一致は tests/metrics.test.js で確かめる）
 const TT = 1e-4;
 function idxAt(ps, t) { let lo = 0, hi = ps.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (ps[mid].t <= t + TT) lo = mid; else hi = mid - 1; } return lo; }
 const valueIn = (ps, t) => ps[idxAt(ps, t)].val;
@@ -279,23 +283,40 @@ function secondsOf(edges, axes) {   // axes：{ v: { steps, cover? }, a: … }
   }
   return out;
 }
-const csvTable = text => { const [head, ...rows] = csvParse(text).filter(r => r.length > 1); return rows.map(r => Object.fromEntries(head.map((h, i) => [h, r[i]]))); };
-// 区間ごとの方式：_60hz.csv（区間内で変化を使ったとき）か _bins.csv．空欄と発声なし（0）は値に入れない
+const csvTable = text => { const [head = [], ...rows] = csvParse(text).filter(r => r.length > 1); return { head, rows: rows.map(r => Object.fromEntries(head.map((h, i) => [h, r[i]]))) }; };
+// 軸の列名：書き出し（core/export.js の colName）は評価の軸の組に合わせて valence・arousal を pa・na，energy・tension などに替える．
+// ツール/ は core/ なしで配るので対応表は持たず，表の見出しから読む：決まった列と VA に直した値（va_ で始まる列）を除き，
+// 後ろの _mean・_from・_to・_shape・_r9 を取った名前の出てくる順で横軸（v）・縦軸（a）とする．見つからなければ null
+const FIXED_COLS = new Set(['frame', 't', 'bin', 'label', 't_start', 't_end']);
+function axisCols(head) {
+  const names = [];
+  for (const h of head) {
+    if (FIXED_COLS.has(h) || /^va_/.test(h)) continue;
+    const b = h.replace(/_(mean|from|to|shape|r9)$/, '');
+    if (!names.includes(b)) names.push(b);
+  }
+  return names.length >= 2 ? { v: names[0], a: names[1] } : null;
+}
+// 区間ごとの方式：_60hz.csv（区間内で変化を使ったとき）か _bins.csv．空欄と発声なし（0）は値に入れない．
+// { steps } か { problem }（読めない理由）
 function discreteSteps(csvs) {
   const val = x => (x === '' || x == null || +x === 0 || !isFinite(+x) ? null : +x);
   const hz = csvs.find(c => c.suffix === '60hz.csv');
   if (hz) {
-    const rows = csvTable(hz.text);
-    return { v: { steps: rows.map(r => [+r.frame / 60, val(r.valence)]) }, a: { steps: rows.map(r => [+r.frame / 60, val(r.arousal)]) } };
+    const { head, rows } = csvTable(hz.text), col = axisCols(head);
+    if (!col) return { problem: `_60hz.csv に軸の列が見つからないので 1 秒平均を出せません（見出し：${head.join(',')}）` };
+    return { steps: { v: { steps: rows.map(r => [+r.frame / 60, val(r[col.v])]) }, a: { steps: rows.map(r => [+r.frame / 60, val(r[col.a])]) } } };
   }
   const bins = csvs.find(c => c.suffix === 'bins.csv');
-  if (!bins) return null;
-  const rows = csvTable(bins.text), mk = col => {
+  if (!bins) return { problem: '_bins.csv が無いので 1 秒平均を出せません' };
+  const { head, rows } = csvTable(bins.text), col = axisCols(head);
+  if (!col) return { problem: `_bins.csv に軸の列が見つからないので 1 秒平均を出せません（見出し：${head.join(',')}）` };
+  const mk = c => {
     const st = [];
-    for (const r of rows) { st.push([+r.t_start, val(r[col] ?? r[col + '_mean'])]); st.push([+r.t_end, null]); }
+    for (const r of rows) { st.push([+r.t_start, val(r[c] ?? r[c + '_mean'])]); st.push([+r.t_end, null]); }
     return st.sort((p, q) => p[0] - q[0]).filter((p, i, a) => !(a[i + 1] && a[i + 1][0] === p[0] && p[1] == null));
   };
-  return { v: { steps: mk('valence') }, a: { steps: mk('arousal') } };
+  return { steps: { v: { steps: mk(col.v) }, a: { steps: mk(col.a) } } };
 }
 
 // ---------- 試行 1 つ ----------
@@ -323,8 +344,8 @@ function analyzeTrial(t, opts) {
       median_interval_ms: median(later.map(x => x.interval_ms)), median_interval_raw_ms: median(later.map(x => x.interval_raw_ms)),
       median_select_ms: median(inputs.map(x => x.select_ms)), median_key_ms: median(inputs.map(x => x.key_ms)), median_listen_ms: median(inputs.map(x => x.listen_ms)) });
     row.n_corrections = row.n_correction_inputs == null ? null : row.n_correction_inputs + c.n_undo;
-    const steps = discreteSteps(t.csvs || []);
-    if (steps) seconds = secondsOf(finalEdges, steps); else say('_bins.csv が無いので 1 秒平均を出せません');
+    const d = discreteSteps(t.csvs || []);
+    if (d.steps) seconds = secondsOf(finalEdges, d.steps); else say(d.problem);
   } else {
     const strokes = ((t.data && t.data.strokes) || []).map((s, i) => ({ ...s, _i: i }));
     if (strokes.every(s => typeof s.wall_ms_start === 'number')) strokes.sort((p, q) => p.wall_ms_start - q.wall_ms_start || p._i - q._i);
@@ -338,16 +359,18 @@ function analyzeTrial(t, opts) {
       n_click: c.n_click, n_delete: c.n_delete, n_corrections: nRe + c.n_undo + c.n_click + c.n_delete });
     if (!strokes.length) say('記録（strokes）がありません');
     if (strokes.length && !strokes.every(s => typeof s.wall_ms_start === 'number')) say('記録を足す前のログなので，記録の書き始めの実時間は空欄です');
-    const init = meta.mode === 'ranktrace' ? 0 : 5, P = replay(strokes, init, meta.duration || Infinity, opts.keepHead);
+    const init = initOf(meta.mode), P = replay(strokes, init, meta.duration || Infinity, opts.keepHead);
     const steps = ax => P[ax].map(p => [p.t, p.val]);
     seconds = secondsOf(finalEdges, { v: { steps: steps('v'), cover: r.cover.v }, a: { steps: steps('a'), cover: r.cover.a } });
     const hz = (t.csvs || []).find(x => x.suffix === '60hz.csv');
     if (!opts.keepHead && hz) {
+      const { head, rows } = csvTable(hz.text), col = axisCols(head);
       let bad = 0;
-      for (const h of csvTable(hz.text)) {
-        const tt = +h.frame / 60;
-        if (h.valence !== '' && Math.abs(valueIn(P.v, tt) - +h.valence) > 1e-6) bad++;
-        else if (h.arousal !== '' && Math.abs(valueIn(P.a, tt) - +h.arousal) > 1e-6) bad++;
+      if (!col) say(`_60hz.csv に軸の列が見つからないので，記録から作った時系列と照合していません（見出し：${head.join(',')}）`);
+      else for (const h of rows) {
+        const tt = +h.frame / 60, x = h[col.v], y = h[col.a];
+        if (x != null && x !== '' && Math.abs(valueIn(P.v, tt) - +x) > 1e-6) bad++;
+        else if (y != null && y !== '' && Math.abs(valueIn(P.a, tt) - +y) > 1e-6) bad++;
       }
       if (bad) say(`記録から作った時系列と _60hz.csv が ${bad} フレームで食い違います（止めている間のクリック・点の削除・グラフの編集などで値が変わったため．1 秒平均は記録から作った値です）`);
     }
@@ -357,4 +380,4 @@ function analyzeTrial(t, opts) {
   return { row, inputs, recordings, seconds, problems };
 }
 
-module.exports = { analyzeTrial, family, edgesOf, swayOf, replay, meanOver };
+module.exports = { analyzeTrial, family, edgesOf, swayOf, replay, meanOver, idxAt, valueIn, overwriteTo, restoreAfter, CONT_MODES, initOf };

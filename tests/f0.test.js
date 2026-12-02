@@ -1,7 +1,6 @@
 // 動画の音声の F0：YIN の精度、動画からの計算、表示（評価グラフの3段目・今の F0）、表示のオン／オフ、書き出し
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
 const { chromium } = require('playwright-core');
 const { URL, VID, BROWSER, OUT } = require('./_env');
 const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
@@ -68,9 +67,10 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
 
   // 3. 人の声（合成音声「快度、七」「三秒、覚醒度、二」）の動画：声のあるところだけ F0 が出る
   {
-    const wav = path.join(__dirname, 'fixtures', 'voice.wav'), mp4 = path.join(OUT, 'voice.mp4');
-    const ok = fs.existsSync(wav) && spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=320x180:r=15', '-i', wav, '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', mp4]).status === 0;
-    if (!ok) console.log('skip  人の声の F0（tests/fixtures/voice.wav か ffmpeg がありません）');
+    // 動画は npm run voice-fixture で voice.wav と一緒に作ってある（テストのたびに ffmpeg で作ると、CI では 60 秒で終わらなかった）
+    const mp4 = path.join(__dirname, 'fixtures', 'voice.mp4');
+    const ok = fs.existsSync(mp4);
+    if (!ok) console.log('skip  人の声の F0（tests/fixtures/voice.mp4 がありません。npm run voice-fixture で作れます）');
     else {
       const p = await open(mp4);
       const r = await p.evaluate(() => {

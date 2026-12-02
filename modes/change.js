@@ -2,11 +2,11 @@
 // 押した時刻（変化の時点）を集め、評価の粒度（区間の長さ）を決める手がかりにする。相対イベントモデル（label=change、dv=da=0）
 (() => {
   const { S } = AH;
-  const { h } = AH.ui;
+  const { h, flashHit, recentEvents } = AH.ui;
   let btn = null, list = null;
   function fire() {
     AH.addEvent({ label: 'change', dv: 0, da: 0 });
-    btn.classList.add('hit'); setTimeout(() => btn.classList.remove('hit'), 350);
+    flashHit(btn);
   }
   AH.register({
     id: 'change', group: '変化の時点', label: '変化ボタン（変化を感じたら押す）', model: 'events', side: 'narrow', init: { v: 5, a: 5 },
@@ -24,8 +24,7 @@
     },
     update() {
       if (!list) return;
-      const ev = S.data.events.slice(-5).reverse();
-      list.innerHTML = `<div class="muted">変化 ${S.data.events.length} 回</div>` + ev.map(x => `<div>${AH.fmt(x.t)}　変化</div>`).join('');
+      recentEvents(list, () => '変化', `<div class="muted">変化 ${S.data.events.length} 回</div>`);
     },
   });
 })();

@@ -53,13 +53,14 @@
   </div>
   <div class="foot"><p class="msg" id="msg"></p><button type="button" id="send">回答する</button></div>
 </div>
+<script src="../survey/ah-page.js"></script>
 <script>
 (function () {
-  var params = new URLSearchParams(location.search);
+  // URL の値・CSV の保存・埋め込んだ版の受け渡し・タブを閉じる・採点は NASA-TLX と共通（survey/ah-page.js）
+  var params = AHPage.params;
   var target = params.get('target') || 'システム';
-  var embed = params.get('embed') === '1' && window.parent !== window;
-  var info = { pid: params.get('pid') || '', trial: params.get('trial') || '', condition: params.get('cond') || params.get('condition') || '',
-               mode: params.get('mode') || '', video: params.get('video') || '', name: params.get('name') || '' };
+  var embed = AHPage.embed;
+  var info = AHPage.info;
   document.getElementById('info').textContent = [info.pid && '参加者 ' + info.pid, info.trial && '試行 ' + info.trial, info.condition && '条件 ' + info.condition].filter(Boolean).join('　');
   // 日本語訳 SUS rev1 の 10 項目．[下線部の後ろ]（下線部は「この」＋ target）
   var ITEMS = [
@@ -102,42 +103,30 @@
     tr.setAttribute('role', 'radiogroup');
     tbody.appendChild(tr);
   });
-  function csvCell(x) { var t = String(x == null ? '' : x); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
-  function save(head, row) {
-    var text = '﻿' + head.map(csvCell).join(',') + '\n' + row.map(csvCell).join(',') + '\n';
-    var fname = (info.pid || 'noid') + (info.trial ? '_t' + ('0' + info.trial).slice(-2) : '') + '_sus.csv';
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = fname;
-    document.body.appendChild(a); a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    return fname;
-  }
+  function save(head, row) { return AHPage.save('sus', head, row); }
   document.getElementById('send').addEventListener('click', function () {
     var rows = tbody.children, miss = 0;
     answers.forEach(function (a, k) { if (a == null) { rows[k].classList.add('miss'); miss++; } });
     if (miss) { document.getElementById('msg').textContent = 'まだ答えていない質問が ' + miss + ' つあります．'; return; }
     var head = ['pid', 'trial', 'condition', 'mode', 'video', 'name', 'start_iso', 'end_iso'];
     var row = [info.pid, info.trial, info.condition, info.mode, info.video, info.name, start, new Date().toISOString()];
-    var titles = ['', '', '', '', '', '', '', ''], sum = 0;
+    var titles = ['', '', '', '', '', '', '', ''];
     ITEMS.forEach(function (rest, k) {
       head.push('sus_' + ('0' + (k + 1)).slice(-2)); row.push(answers[k]); titles.push('この' + target + rest);
-      sum += k % 2 === 0 ? answers[k] - 1 : 5 - answers[k];
     });
-    head.push('sus_score'); row.push(sum * 2.5); titles.push('SUS スコア');
+    head.push('sus_score'); row.push(AHPage.susScore(answers)); titles.push('SUS スコア');
     document.getElementById('send').disabled = true;
     var msg = document.getElementById('msg');
     msg.style.color = '#1F6F80';
     if (embed) {
       // 埋め込んだ版：保存せずに親の画面へ渡す（親が回答の表に入れ，この画面を閉じる）
-      window.parent.postMessage({ type: 'ahnotation-sus', head: head, row: row, titles: titles }, '*');
+      AHPage.post('ahnotation-sus', head, row, titles);
       msg.textContent = '回答を記録しました．';
       return;
     }
     var fname = save(head, row);
-    if (window.opener) {
-      msg.textContent = '結果を保存しました（' + fname + '）．まもなくアノテーションツールの画面に戻ります．';
-      setTimeout(function () { window.close(); }, 2000);   // CSV の保存が始まるのを待つ．スクリプトで開いたタブしか閉じられない
-    } else msg.textContent = '結果を保存しました（' + fname + '）．この画面を閉じて，アノテーションツールの画面に戻ってください．';
+    if (AHPage.closeSoon()) msg.textContent = '結果を保存しました（' + fname + '）．まもなくアノテーションツールの画面に戻ります．';
+    else msg.textContent = '結果を保存しました（' + fname + '）．この画面を閉じて，アノテーションツールの画面に戻ってください．';
     var again = document.createElement('button'); again.type = 'button'; again.textContent = '結果をもう一度保存する';
     again.style.cssText = 'margin-top:8px;font:inherit;font-size:13px;padding:4px 12px;cursor:pointer';
     again.addEventListener('click', function () { save(head, row); });

@@ -6,7 +6,7 @@
   const _ = AH._;
   const { $, video, modes, S, addLog, endStroke, setArmed, pen } = _;
   const KINDS = ['bins', 'changepoints', '60hz', 'ranks', 'panas'];
-  const V_COLS = ['valence', 'pa', 'energy'], A_COLS = ['arousal', 'na', 'tension'];
+  const SETS = Object.values(_.AXES), V_COLS = SETS.map(s => s.v.col), A_COLS = SETS.map(s => s.a.col);   // 軸の組ごとの列名（valence・pa・energy など。core/axes.js）
   let pending = null;   // 動画を開く前に読み込んだ結果
 
   // ---------- ファイルを読む ----------
@@ -221,12 +221,15 @@
       if (model !== 'events') unused(ranks, 'この方式は変化の入力を持ちません');
       else {
         const [head, ...rows] = ranks.rows, col = k => head.indexOf(k), evs = [];
+        const dCol = ax => AXN[ax].map(n => 'd_' + n).find(k => col(k) >= 0);   // 方向の列も軸の組に合わせて読み替える（d_valence・d_pa・d_energy など）
+        const kv = dCol('v'), ka = dCol('a');
         if (col('t') < 0) W(ranks, null, 't の列がありません');
+        else if (!kv && !ka) W(ranks, null, '方向の列（d_valence・d_arousal など）がありません');
         else {
           for (const r of rows) {
             const t = timeOf(ranks, r, col('t')); if (t == null) continue;
-            const d = k => { const x = num(r[col(k)]) ?? 0; if (![-1, 0, 1].includes(x)) { W(ranks, r, `${k} の「${r[col(k)]}」は −1・0・1 ではありません`); return undefined; } return x; };
-            const dv = d('d_valence'), da = d('d_arousal'); if (dv === undefined || da === undefined) continue;
+            const d = k => { if (!k) return 0; const x = num(r[col(k)]) ?? 0; if (![-1, 0, 1].includes(x)) { W(ranks, r, `${k} の「${r[col(k)]}」は −1・0・1 ではありません`); return undefined; } return x; };
+            const dv = d(kv), da = d(ka); if (dv === undefined || da === undefined) continue;
             evs.push({ t, label: r[col('label')] ?? '', dv, da, source: r[col('source')] || 'input' });
           }
           S.data.events = evs.sort((p, q) => p.t - q.t);
@@ -282,10 +285,7 @@
   const videoBase = n => String(n || '').replace(/\.[^.]+$/, '');
   const fileOf = p => (p.session ? videoBase(p.session.meta.video_file) : p.csvs[0].video);
   // 結果の知らせ（画面上部の案内。ステータス欄は画面の更新で消えるので使わない）。使わなかったファイルがあれば長めに出す
-  function notify(msg, ok) {
-    const el = $('hint'); el.textContent = msg; el.hidden = false; el.classList.toggle('ok', ok);
-    clearTimeout(notify.tm); notify.tm = setTimeout(() => { el.hidden = true; }, ok ? 3000 : 8000);
-  }
+  const notify = (msg, ok) => _.hint(msg, ok, ok ? 3000 : 8000);
   // 使わなかった CSV は上の案内に出す。読み込めずに飛ばした値（warns）と、方式に合わせて直して読んだ CSV（convs）は、確かめられるよう一覧をダイアログで出す
   const report = (p, { warns, notes, convs }) => {
     const ns = [...p.skipped.map(n => `${n}（読めない種類のファイル）`), ...notes];

@@ -2,7 +2,8 @@
 // 動画・再生制御・巻き戻し上書き・グラフ直接編集・評価区間・操作ログ・取り消し・自動保存・書き出しを全方式で共通化する。
 // 各方式（modes/*.js）は AH.register() で登録し、入力UIと値の読み取りだけを受け持つ。
 //
-// core のファイル間で共有する内部の値・関数は AH._ に置く（方式側は使わず、AH.* の公開 API だけを使う）。
+// core のファイル間で共有する内部の値・関数は AH._ に置く。方式側（modes/*.js）は AH.* の公開 API を使うのが基本だが、
+// 今は modes/_shared.js が AH._ の一部（選択中の方式・書き込み中の区間・聴いてから入力・区切り・フレーム・発声の帯など）を直接使っている。
 //  - 各ファイルは最後に Object.assign(_, {...}) で、他のファイルが使う定義を AH._ に載せる
 //  - 先に読み込まれたファイルの定義は、各ファイル冒頭で const { ... } = _; として受け取る
 //  - 後で読み込まれるファイルの定義（前方参照）と、再代入される状態（_.M＝選択中の方式、_.stroke＝書き込み中の区間）は _.名前 で参照する
@@ -55,6 +56,13 @@ const AH = { _: {} };
     S.log.push({ wall_ms: wall(), video_t: vt(), type, axis: '', value: '', detail: '', ...extra });
     _.autosave();
   }
+  // 画面上部の案内（#hint）。ok はうまくいった知らせ（色を変える）。ms 後に消す。
+  // 消す時間は全体で 1 つだけ持つ（前の案内の時間が、後から出した案内を早く消さない）
+  let hintTm = 0;
+  function hint(msg, ok = false, ms = 2500) {
+    const el = $('hint'); el.textContent = msg; el.hidden = false; el.classList.toggle('ok', ok);
+    clearTimeout(hintTm); hintTm = setTimeout(() => { el.hidden = true; el.classList.remove('ok'); }, ms);
+  }
   const snapshot = () => JSON.parse(JSON.stringify(S.data));
   // 取り消し（Ctrl+Z）とやり直し（Ctrl+Y／Ctrl+Shift+Z）。新しく値を変えると、やり直しの履歴は消える
   // 履歴の1件には、そのときの評価区間（区切り）も添える（区間の値と区切りがずれずに戻る）
@@ -80,5 +88,5 @@ const AH = { _: {} };
     addLog('redo'); _.refresh();
   }
 
-  Object.assign(_, { isMac, mod, localizeKeys, FPS, SNAP, $, video, tl, tctx, modes, S, emptyData, model, isInt, wall, vt, r2, clamp, addLog, snapshot, undoPoint: () => entry(), pushUndo, undo, redo });
+  Object.assign(_, { isMac, mod, localizeKeys, FPS, SNAP, $, video, tl, tctx, modes, S, emptyData, model, isInt, wall, vt, r2, clamp, addLog, hint, snapshot, undoPoint: () => entry(), pushUndo, undo, redo });
 })();

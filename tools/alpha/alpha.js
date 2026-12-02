@@ -6,13 +6,14 @@
 // 単位は動画の 1 フレーム（1/60 秒），評定者は分析者（participant）．設計は docs/superpowers/specs/2026-11-20-alpha-agreement-design.md
 const fs = require('fs');
 const path = require('path');
-const { readTrialZip, csvParse, csvWrite } = require('../collect/lib');
+const { readDataZips, KEYS, keysOf, csvParse, csvWrite } = require('../collect/lib');
 const { adopt } = require('../collect/aggregate');
 const A = require('../../core/alpha');
 
 const FPS = 60;
-const KEYS = ['participant', 'trial', 'practice', 'condition', 'method', 'video', 'redo'];
 const NOT_VALUE = new Set([...KEYS, 'frame', 't', 'bin', 'label', 't_start', 't_end']);
+// α を出さない方式と理由．modes/*.js の定義（model が events なら変化の時点を押す方式，unbounded なら上下限の無い方式）から決まる．panas は項目ごとに答える方式なので別に除く．
+// modes/ はブラウザで AH.register に登録するスクリプトで Node からはそのまま読めないので，ここに決め打ちし，定義との一致は tests/alpha.test.js で確かめる
 const EXCLUDED = { panas: '項目ごとの回答の方式', ranktrace: '上下限の無い方式', change: '変化の時点を押す方式', affectrank: '変化の時点を押す方式' };
 
 function parseArgs(argv) {
@@ -36,29 +37,21 @@ function parseArgs(argv) {
   return { expDir: rest[0], opts: o };
 }
 
-const SKIP_DIRS = new Set(['全員分', '行動指標', '一致度']);
-
 // 参加者ごとの zip を読み，実験名ごとに，CSV の種類（bins・60hz・changepoints）ごとの表 { head, byTrial } にする．
 // byTrial のキーは participant + trial（1 始まり），値は行（列名 → 値）の配列．行には KEYS の列も入れる
 function loadZips(expDir) {
   const dataDir = path.join(expDir, 'データ'), unread = [], byExp = new Map();
-  const people = fs.existsSync(dataDir) ? fs.readdirSync(dataDir, { withFileTypes: true }).filter(d => d.isDirectory() && !SKIP_DIRS.has(d.name)).map(d => d.name) : [];
-  for (const p of people) {
-    const zdir = path.join(dataDir, p, 'annotator');
-    if (!fs.existsSync(zdir)) continue;
-    for (const f of fs.readdirSync(zdir).filter(n => /\.zip$/i.test(n)).sort()) {
-      const t = readTrialZip(path.join(zdir, f));
-      if (!t) { unread.push(`${p}/annotator/${f}：実験モードの zip として読めないので使いませんでした`); continue; }
-      const k = t.exp || '名前なし';
-      byExp.set(k, [...(byExp.get(k) || []), t]);
-    }
+  for (const { dir, file, trial: t } of readDataZips(dataDir)) {
+    if (!t) { unread.push(`${dir}/annotator/${file}：実験モードの zip として読めないので使いませんでした`); continue; }
+    const k = t.exp || '名前なし';
+    byExp.set(k, [...(byExp.get(k) || []), t]);
   }
   const out = new Map();
   for (const [name, all] of byExp) {
     const skipped = [], trials = adopt(all, skipped);
     const tables = { bins: { head: [], byTrial: new Map() }, '60hz': { head: [], byTrial: new Map() }, changepoints: { head: [], byTrial: new Map() } };
     for (const t of trials) {
-      const keys = { participant: t.pid, trial: String(t.trial + 1), practice: t.practice ? '1' : '0', condition: t.condition, method: t.method, video: t.video, redo: String(t.redo) };
+      const keys = keysOf(t);
       for (const [kind, tb] of Object.entries(tables)) {
         const c = t.csvs.find(x => x.suffix === `${kind}.csv`);
         if (!c) continue;
@@ -235,4 +228,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { parseArgs, run, loadZips, trialFrames };
+module.exports = { parseArgs, run, loadZips, trialFrames, EXCLUDED };

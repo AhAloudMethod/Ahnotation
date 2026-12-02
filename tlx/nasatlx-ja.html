@@ -19,6 +19,7 @@
 	<meta charset="utf-8"/>
 	<title>NASA Task Load Index</title>
 
+	<script src="../survey/ah-page.js"></script>
 	<script>
 
 // Create a set of parallel arrays for each of the scales
@@ -85,14 +86,13 @@ var results_overall;
 
 var pair_num = 0;
 
-// ---- 書き足し：URL の値（参加者・試行・条件など）、開始の時刻、一対比較の答え ----
-var params = new URLSearchParams(location.search);
-var info = { pid: params.get('pid') || '', trial: params.get('trial') || '', condition: params.get('cond') || params.get('condition') || '',
-             mode: params.get('mode') || '', video: params.get('video') || '', name: params.get('name') || '' };
+// ---- 書き足し：URL の値（参加者・試行・条件など．SUS と共通の survey/ah-page.js が読む）、開始の時刻、一対比較の答え ----
+var params = AHPage.params;
+var info = AHPage.info;
 var start_iso = new Date().toISOString();
 var pair_log = [];   // [{ a, b, chosen }]（添字は scale の番号）
 var raw_mode = /^(1|true|yes)$/i.test(params.get('raw') || '');   // Raw TLX：評定だけで終える
-var embed_mode = params.get('embed') === '1' && window.parent !== window;   // アノテーションツールの画面の中に埋め込んだ版
+var embed_mode = AHPage.embed;   // アノテーションツールの画面の中に埋め込んだ版
 for (var i = 0; i < NUM_SCALES; i++)
 	results_tally[i] = 0;
 
@@ -334,8 +334,8 @@ function getResultsHTML()
 }
 
 // ---- 書き足し：結果を CSV で保存する（1 行。列名は英語、尺度は元の順：mental, physical, temporal, performance, effort, frustration） ----
+// CSV の形・ファイル名（<pid>_t<試行2桁>_tlx.csv）・埋め込んだ版の受け渡しは SUS と共通（survey/ah-page.js）
 var KEYS = ['mental', 'physical', 'temporal', 'performance', 'effort', 'frustration'];
-function csvCell(x) { var s = String(x == null ? '' : x); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 function saveResults()
 {
 	var head = ['pid', 'trial', 'condition', 'mode', 'video', 'name', 'start_iso', 'end_iso'], row = [info.pid, info.trial, info.condition, info.mode, info.video, info.name, start_iso, new Date().toISOString()];
@@ -349,18 +349,12 @@ function saveResults()
 	if (embed_mode)
 	{
 		// 埋め込んだ版：保存せずに親の画面へ渡す（親が回答の表に入れ，この画面を閉じる）
-		window.parent.postMessage({ type: 'ahnotation-tlx', head: head, row: row }, '*');
+		AHPage.post('ahnotation-tlx', head, row);
 		var sent = document.getElementById('saved');
 		if (sent) sent.textContent = '回答を記録しました。';
 		return;
 	}
-	var text ='﻿' + head.map(csvCell).join(',') + '\n' + row.map(csvCell).join(',') + '\n';
-	var t = info.trial ? '_t' + ('0' + info.trial).slice(-2) : '';
-	var fname = (info.pid || 'noid') + t + '_tlx.csv';
-	var a = document.createElement('a');
-	a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = fname;
-	document.body.appendChild(a); a.click();
-	setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+	var fname = AHPage.save('tlx', head, row);
 	var el = document.getElementById('saved');
 	if (el) el.textContent = '結果を保存しました（' + fname + '）。この画面を閉じて、アノテーションツールの画面に戻ってください。';
 }
@@ -374,15 +368,13 @@ function showResults()
 	closeSoon();
 }
 
-// 書き足し：アノテーションツールが開いたタブなら，保存の後に閉じて元の画面に戻す．
+// 書き足し：アノテーションツールが開いたタブなら，保存の 2 秒後に閉じて元の画面に戻す（survey/ah-page.js）．
 // スクリプトで開いたタブしか閉じられないので，手で開いたときは案内を残す
-var CLOSE_DELAY_MS = 2000;   // CSV の保存が始まるのを待つ
 function closeSoon()
 {
-	if (!window.opener) return;
+	if (!AHPage.closeSoon()) return;
 	var el = document.getElementById('saved');
 	if (el) el.textContent = el.textContent.replace(/この画面を閉じて.*$/, 'まもなくアノテーションツールの画面に戻ります。');
-	setTimeout(function () { window.close(); }, CLOSE_DELAY_MS);
 }
 
 // Move to the next pair

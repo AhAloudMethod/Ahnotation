@@ -178,8 +178,8 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)', SLD = 'Test Sliders (V
     await axes(p, 1, { 2: 0.1 }); await p.waitForTimeout(100);
     const r2 = await p.evaluate(() => AH.padSliders().id);
     check('2台：小さな揺れではスライダーの機器は変わらない', r2 === SLD, r2);
-    // 設定パネルの機器欄：機器名と軸の値
-    await p.click('#setBtn'); await p.waitForTimeout(300);
+    // 設定パネルの機器欄：機器名と軸の値（コントローラーのタブ）
+    await p.click('#setBtn'); await p.click('#setTabPad'); await p.waitForTimeout(300);
     const panel = await p.evaluate(() => ({ text: document.getElementById('padList').innerText, n: document.querySelectorAll('#padList .padDev').length,
       ax: [...document.querySelectorAll('#padList .padDev[data-index="0"] .padAxV')].map(e => e.textContent) }));
     check('設定パネルに機器名と軸の値が出る', panel.n === 2 && panel.text.includes(JOY) && panel.text.includes(SLD) && panel.ax.join(',') === '0.00,0.00,0.50,0.50', JSON.stringify(panel));
@@ -187,8 +187,8 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)', SLD = 'Test Sliders (V
     const upd = await p.evaluate(() => ({ ax: document.querySelector('#padList .padDev[data-index="0"] .padAx[data-axis="2"] .padAxV').textContent, on: document.querySelectorAll('#padList .padDev[data-index="0"] .padBtn.on').length }));
     check('設定パネルを開いている間は軸・ボタンの表示が更新される', upd.ax === '-0.25' && upd.on === 1, JSON.stringify(upd));
     await p.screenshot({ path: out('shot_pad_panel.png') });
-    // 機器の選択を上書き：スライダーを JOY の機器にする（高度な設定のタブ）
-    await p.click('#setTabAdv'); await p.selectOption('#padSliderDev', JOY); await p.waitForTimeout(100);
+    // 機器の選択を上書き：スライダーを JOY の機器にする（同じコントローラーのタブ）
+    await p.selectOption('#padSliderDev', JOY); await p.waitForTimeout(100);
     const r3 = await p.evaluate(() => ({ sl: AH.padSliders().id, ls: localStorage.getItem('ahann_pad_sliderdev') }));
     check('スライダーに使う機器を選べる（保存される）', r3.sl === JOY && r3.ls === JOY, JSON.stringify(r3));
     await p.selectOption('#padSliderDev', ''); await p.waitForTimeout(100);
@@ -274,8 +274,8 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)', SLD = 'Test Sliders (V
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(URL);
     await p.evaluate(([a, b]) => { window.__connect(a, 0, 4, 12); window.__connect(b, 1, 4, 12); }, [JOY, SLD]);
     await p.click('#setBtn'); await p.waitForTimeout(300);
-    for (const tab of ['基本', '高度な設定']) {
-      if (tab === '高度な設定') { await p.click('#setTabAdv'); await p.waitForTimeout(100); }
+    for (const [tab, id] of [['基本', '#setTabBasic'], ['コントローラー', '#setTabPad'], ['高度な設定', '#setTabAdv']]) {
+      await p.click(id); await p.waitForTimeout(100);
       const r = await p.$eval('#setPanel', e => { const b = e.getBoundingClientRect(); return { b: b.bottom, sh: e.scrollHeight, ch: e.clientHeight }; });
       check(`${W}x${H}：機器2台でも設定パネル（${tab}）がスクロールなしで収まる`, r.b <= H + 0.5 && r.sh <= r.ch + 2, JSON.stringify(r));
     }

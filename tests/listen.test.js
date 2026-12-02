@@ -117,6 +117,17 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)';
     await p.close();
   }
 
+  // ---- DARMA（マウス）：止まっている間にマウスで決めた値（予覧）を、平面の ○ と同じく数値にも映す
+  {
+    const p = await open('darma');
+    await playToPause(p);
+    const b = await p.locator('canvas.plane').boundingBox();
+    await p.mouse.click(b.x + b.width * 0.75, b.y + b.height * 0.25); await p.waitForTimeout(150);
+    const shown = await nowTxt(p), v = await pts(p, 'v');
+    check('DARMA：止まっている間のマウスの値を数値にも映し、書き込まない', shown !== '5.00/5.00' && +shown.split('/')[0] > 6 && v.length === 1, shown + ' ' + JSON.stringify(v));
+    await p.close();
+  }
+
   // 区間 n の終わりで止まるのを待つ
   const pausedIn = (p, n) => p.waitForFunction(n => AH.video.paused && AH.curSec() === n && AH.video.currentTime > n + 0.9, n, { timeout: 5000 }).then(() => p.waitForTimeout(80)).then(() => true).catch(() => false);
 
@@ -207,6 +218,20 @@ const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)';
     const t2 = await p.evaluate(() => AH.video.currentTime);
     await p.waitForFunction(() => AH.video.paused, null, { timeout: 4000 });
     check('評価区間の中で Enter を押すと次の区間を聴く（これまでどおり）', t2 >= 5 && t2 < 5.9, t2.toFixed(3));
+    await p.close();
+  }
+
+  // ---- カスタムの 1〜9 ボタン×連続（書き込みの無い組み合わせ）：専用のテンキーと同じく効かず、置いた変化点を 5 で上書きしない
+  {
+    const p = await open('custom');
+    await p.selectOption('select[aria-label=インタフェース]', 'buttons'); await p.waitForTimeout(150);
+    await p.evaluate(() => { AH._.setRange({ edges: null, start: 0, bin: 1, count: 10, target: 10 }); document.activeElement.blur(); AH.seekTo(0.5); }); await p.waitForTimeout(150);
+    await p.click('.axis.v button[data-v="8"]'); await p.waitForTimeout(100);
+    await p.keyboard.press('Space'); await p.waitForTimeout(1300);
+    await p.keyboard.press('Enter'); await p.waitForTimeout(1300);
+    await p.evaluate(() => AH.video.pause()); await p.waitForTimeout(100);
+    const r = await p.evaluate(() => ({ usable: AH._.listenUsable(), strokes: AH.S.data.strokes.length, v: AH.S.data.points.v.map(q => [q.t, q.val]) }));
+    check('カスタムのボタン×連続では聴いてから入力が効かず、置いた変化点を上書きしない', !r.usable && r.strokes === 0 && r.v.some(q => q[1] === 8), JSON.stringify(r));
     await p.close();
   }
 

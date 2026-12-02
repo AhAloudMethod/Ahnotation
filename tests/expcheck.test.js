@@ -71,6 +71,12 @@ const balanced = Object.fromEntries(LM.map((row, p) => [`P0${p + 1}`, row.flatMa
   check('survey の URL に {pid} が無ければ警告する（あれば警告しない）', svPid[0].code === 0 && svPid[0].text.includes('{pid}（参加者 ID）がありません') && !svPid[1].text.includes('{pid}（参加者 ID）'), svPid.map(r => r.text).join('\n'));
   const cnd = [sv('https://x.test/a?p={pid}&c={condition}'), sv('https://x.test/a?p={pid}&c={condition}', { condition: 'Excel・9段階' })];
   check('survey の URL に {condition} があるのに条件名の無い本番の試行があれば警告する（あれば警告しない）', cnd[0].code === 0 && cnd[0].text.includes('条件名の無い本番の試行') && !cnd[1].text.includes('条件名の無い'), cnd.map(r => r.text).join('\n'));
+  // 試行ごとの survey の {condition} も見る
+  const cndT = sv(null, { survey: ['https://x.test/a?p={pid}&c={condition}'] });
+  check('試行の survey の URL に {condition} があり、その試行に条件名が無ければ警告する', cndT.code === 0 && cndT.text.includes('条件名の無い本番の試行'), cndT.text);
+  // finalSurvey は実験全体のアンケートなので、試行の値（{trial}・{condition} など）は置き換えない（空になる）
+  const finVar = fin(['https://x.test/final?p={pid}&n={name}&t={trial}&c={condition}']), finPlain = fin('https://x.test/final?p={pid}&n={name}');
+  check('finalSurvey の URL に試行の値の置き換えがあれば警告する（{pid}・{name} だけなら警告しない）', finVar.code === 0 && /finalSurvey の URL の \{trial\}・\{condition\}/.test(finVar.text) && !finVar.text.includes('条件名の無い') && !/finalSurvey の URL の \{/.test(finPlain.text), finVar.text + finPlain.text);
   check('survey の空の配列・url の無いもの・文字列でない要素・配列でないオブジェクトは誤り', svBad.every(r => r.code === 1 && r.text.includes('survey は URL の文字列')), svBad.map(r => r.text).join('\n'));
   // 全体の設定と動画ごとの評価区間は setup.json にだけ書く。experiment.json の全体の settings・videos は誤り
   const rg = run(folder('expc_glob', { name: 'g', settings: { grid: true }, videos: { 'a.mp4': { start: 0, end: 5 } }, participants: { P01: [{ mode: 'excel', video: 'a.mp4', settings: { review: false } }] } }, ['a.mp4'], { videos: { 'a.mp4': { start: 0, end: 5 } } }));
@@ -100,5 +106,9 @@ const balanced = Object.fromEntries(LM.map((row, p) => [`P0${p + 1}`, row.flatMa
   check('動画の試行と録画の試行を混ぜられる（録画の試行には評価区間を求めない）', r7.code === 0 && !r7.text.includes('評価区間がありません'), r7.text);
   const r2 = run(out('expc_none'));
   check('experiment.json が無ければ終了コード 1', r2.code === 1 && r2.text.includes('見つかりません'), r2.text);
+  // アンケートの定義の検査：答える欄の無い設問（core/survey.js と同じ NO_INPUT）は name を求めず、答える設問に数えない
+  const { lintForm, NO_INPUT } = require('../core/exp-check');
+  const lf = lintForm({ elements: [{ type: 'expression', expression: '1' }, { type: 'paneldynamic', templateElements: [{ type: 'text', name: 'q1' }] }, { type: 'html', html: 'x' }] }, 'x');
+  check('アンケートの定義：答える欄の無い設問（expression・paneldynamic も）は name を求めない', !lf.errors.length && NO_INPUT.includes('expression') && NO_INPUT.includes('paneldynamic'), JSON.stringify(lf.errors));
 }
 console.log('ERRORS: none');

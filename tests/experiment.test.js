@@ -6,7 +6,7 @@
 const { chromium } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
-const { URL, VID, BROWSER, out } = require('./_env');
+const { URL, VID, BROWSER, out, waitDownload } = require('./_env');
 const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)';
@@ -94,9 +94,9 @@ const BAD = makeFolder('exp_bad', {
   const dialogs = [], unloads = []; p.on('dialog', d => { if (d.type() === 'beforeunload') unloads.push(d); dialogs.push(d.message()); if (dismiss) { dismiss = false; d.dismiss(); } else d.accept(); });
   const downloads = [];
   p.on('download', d => downloads.push(d));
-  const dl = name => downloads.find(d => d.suggestedFilename() === name);
-  const text = async name => fs.readFileSync(await dl(name).path(), 'utf8').replace(/^﻿/, '');
-  const zip = async name => (dl(name) ? readZip(fs.readFileSync(await dl(name).path())) : {});
+  const dl = name => waitDownload(downloads, name);
+  const text = async name => fs.readFileSync(await (await dl(name)).path(), 'utf8').replace(/^﻿/, '');
+  const zip = async name => { const d = await dl(name); return d ? readZip(fs.readFileSync(await d.path())) : {}; };
   await p.goto(URL);
   // 参加者のブラウザに残った設定（実験では使わず、抜けたら戻る）
   await p.evaluate(() => { localStorage.clear(); localStorage.setItem('ahann_axes', 'pana'); localStorage.setItem('ahann_f0', '1'); indexedDB.deleteDatabase('ahann_exp'); });
@@ -428,7 +428,7 @@ const BAD = makeFolder('exp_bad', {
   await p.click('#expCancel');
 
   // ---- ブラウザに zip が無いとき（記録を消した後・別の PC）：実験者が zip を選ぶ。違う試行のファイルなら確かめる
-  const zipPath = async name => ({ name, mimeType: 'application/zip', buffer: fs.readFileSync(await dl(name).path()) });   // 一時ファイルの名前には拡張子が無いので、名前を付けて渡す
+  const zipPath = async name => ({ name, mimeType: 'application/zip', buffer: fs.readFileSync(await (await dl(name)).path()) });   // 一時ファイルの名前には拡張子が無いので、名前を付けて渡す
   await p.evaluate(() => new Promise(ok => { const r = indexedDB.deleteDatabase('ahann_exp'); r.onsuccess = r.onerror = r.onblocked = () => ok(); }));
   await openP04();
   await p.click('#expGo');

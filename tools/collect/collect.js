@@ -2,7 +2,7 @@
 // planCollect は計画を作るだけで，ファイルは何も変えない．録画と試行の紐づけは推測せず，確かめられなければ止める
 const fs = require('fs');
 const path = require('path');
-const { readTrialZip, loadConfig, matchGlob, csvParse, csvWrite } = require('./lib');
+const { readTrialZip, readJson, experimentFile, loadConfig, matchGlob, csvParse, csvWrite } = require('./lib');
 
 const pad = n => String(n).padStart(2, '0');
 const safe = s => String(s).replace(/[\\/:*?"<>|]/g, '_');
@@ -10,7 +10,6 @@ const tagOf = t => `t${pad(t.trial + 1)}${t.practice ? 'p' : ''}`;
 const toMs = iso => { const v = iso ? Date.parse(iso) : NaN; return isFinite(v) ? v : null; };
 const fmt = t => new Date(t).toLocaleString('ja-JP');
 const uniq = a => [...new Set(a)];
-const stripBom = s => (s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s);
 // ブラウザが重複のダウンロードに付ける「 (1)」を除いた名前
 const baseName = n => n.replace(/ \(\d+\)(?=\.zip$)/i, '');
 // URL で開く同梱のアンケート（tlx/nasatlx-ja.html・sus/sus-ja.html）の結果の名前：<ID>_t<試行2桁>_<tlx|sus>.csv（「 (1)」付きの重複も含む）．
@@ -63,16 +62,15 @@ function refsOf(t) {
 
 function planCollect(expDir, cfg) {
   const warnings = [], errors = [];
-  const exFile = path.join(expDir, 'experiment.json');
   let ex;
-  try { ex = JSON.parse(stripBom(fs.readFileSync(exFile, 'utf8'))); } catch (e) { throw new Error(`experiment.json を読めません（${e.message}）`); }
+  try { ex = readJson(experimentFile(expDir)); } catch (e) { throw new Error(`experiment.json を読めません（${e.message}）`); }
   const dataDir = path.join(expDir, 'データ');
   const stateFile = path.join(dataDir, '.collect-state.json');
   let state = { people: [] };
   if (fs.existsSync(stateFile)) {
     // 集めた記録が読めなければ，誰を集め済みとするか決められないので止める
     let bad = '';
-    try { state = JSON.parse(stripBom(fs.readFileSync(stateFile, 'utf8'))); } catch (e) { bad = e.message; }
+    try { state = readJson(stateFile); } catch (e) { bad = e.message; }
     if (!bad && !(state && Array.isArray(state.people) && state.people.every(p => p && typeof p.pid === 'string' && typeof p.to === 'number' && isFinite(p.to)))) bad = '参加者 ID と時間帯の終わり（to）の形が違います';
     if (bad) return { people: [], left: { outside: 0, before: 0 }, warnings: [], errors: [`${stateFile} を読めません（${bad}）．中身を直すまで集められません`] };
   }
@@ -172,7 +170,11 @@ function planCollect(expDir, cfg) {
     for (const t of p.zips) moves.push({ src: t.file, dst: dst('annotator', t.name), kind: 'zip', role: 'annotator', zip: '' });
     for (const x of pages) if (x.pid === p.pid) moves.push({ src: x.file, dst: dst(x.kind, path.basename(x.file)), kind: x.kind, role: PAGE_LABEL[x.kind], zip: '' });
 
-    // 試行ごとに採る zip：完了したもののうち最後のやり直し．完了したものが無ければ _partial のうち最後のやり直し
+    // 試行ごとに採る zip：完了したもののうち最後のやり直し．完了したものが無ければ _partial のうち最後のやり直し．
+    // 採った zip の録画に本番・基準音声の名前を付ける（採らなかった zip だけが参照する録画は その他/ へ）．
+    // 途中で抜けた試行の録画にも名前を付けるため，表にまとめるときの aggregate.js の adopt（_partial は採らない）とは違う．
+    // 同じ回の重複（「 (1)」付き）は zips を元の名前が先に来るよう並べてあるので，先の元のファイルが残る．
+    // ブラウザで試行をやり直す元を選ぶ core/experiment.js の lastZip もまた別の規則（完了したものの最も新しい保存時刻）
     const byTrial = new Map();
     for (const t of p.zips) { if (!byTrial.has(t.trial)) byTrial.set(t.trial, []); byTrial.get(t.trial).push(t); }
     const adopted = [];
@@ -297,7 +299,7 @@ function copyTree(src, dst, copy, made) {
 function appendState(dataDir, entry) {
   const file = path.join(dataDir, '.collect-state.json');
   fs.mkdirSync(dataDir, { recursive: true });
-  const state = fs.existsSync(file) ? JSON.parse(stripBom(fs.readFileSync(file, 'utf8'))) : { people: [] };
+  const state = fs.existsSync(file) ? readJson(file) : { people: [] };
   state.people.push(entry);
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(state, null, 2));

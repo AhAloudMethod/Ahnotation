@@ -50,7 +50,7 @@ const GOOD = makeFolder('survey_good', {
   'experiment.json': {
     name: 'svtest',
     survey: [{ form: 'surveys/post.json', label: '事後アンケートに答える' }, { builtin: 'raw-tlx' }],
-    finalSurvey: [{ builtin: 'nasa-tlx', id: 'tlx_final' }, 'https://survey.test/final?pid={pid}'],
+    finalSurvey: [{ builtin: 'nasa-tlx', id: 'tlx_final' }, 'https://survey.test/final?pid={pid}&n={name}&t={trial}&c={condition}'],
     participants: { P01: [{ mode: 'excel', video: 'a.mp4' }, { mode: 'excel', video: 'b.mp4' }], P02: [{ mode: 'excel', video: 'b.mp4', survey: [{ builtin: 'sus', target: '評価方式' }] }, { mode: 'excel', video: 'a.mp4' }] },
   },
   'setup.json': SETUP,
@@ -225,7 +225,7 @@ const BADFORM = makeFolder('survey_bad', {
   check('URL のアンケートが残るうちは zip を書き出さない', JSON.stringify(names()) === '["P01_t01_a_excel.zip"]', JSON.stringify(names()));
   const [pop] = await Promise.all([ctx.waitForEvent('page'), p.click('#expSurvey4')]);
   await pop.waitForLoadState();
-  check('URL のアンケートは今までどおり別のタブで開く', pop.url() === 'https://survey.test/final?pid=P01', pop.url());
+  check('URL のアンケートは今までどおり別のタブで開く（finalSurvey は実験全体のものなので，{pid}・{name} だけを置き換え，試行の値は空にする）', pop.url() === 'https://survey.test/final?pid=P01&n=svtest&t=&c=', pop.url());
   await pop.close();
   await p.waitForTimeout(400);
   check('すべて済んだら最後の試行の zip を書き出し、終わりの案内を出す', names().includes('P01_t02_b_excel.zip') && (await vis('#expSum')), JSON.stringify(names()));
@@ -308,7 +308,62 @@ const BADFORM = makeFolder('survey_bad', {
       && col('sus_01') === '5' && col('sus_score') === '80' && (await sp.locator('.foot button').count()) === 2, JSON.stringify(rows));
     await sp.close();
   }
+  // ---- NASA-TLX の URL で開く版：URL の値を結果に入れ、<pid>_t<試行2桁>_tlx.csv を保存する
+  const pageUrl = rel => new (require('url').URL)(rel, URL).href;
+  const rateIn = async (pg, v) => { await pg.locator('#t_0_5').waitFor(); for (const [k, x] of Object.entries(v)) await pg.locator(`#t_${ORDER.indexOf(k)}_${x}`).click(); };
+  {
+    const tp = await ctx.newPage(); tp.on('pageerror', e => errs.push(e.message));
+    await tp.goto(pageUrl('tlx/nasatlx-ja.html?pid=P07&trial=3&cond=DARMA&mode=darma&video=a.mp4&name=exp&raw=1'));
+    await rateIn(tp, vals);
+    const [dl] = await Promise.all([tp.waitForEvent('download'), tp.locator('#div_part1 input.next').click()]);
+    const raw = fs.readFileSync(await dl.path(), 'utf8'), rows = csvRows(raw.replace(/^﻿/, ''));
+    const col = c => rows[1][rows[0].indexOf(c)];
+    const saved = await tp.locator('#saved').textContent();
+    check('NASA-TLX（URL で開く版）：URL の値を入れて <pid>_t<試行2桁>_tlx.csv に 1 行で保存する（BOM・LF）',
+      dl.suggestedFilename() === 'P07_t03_tlx.csv' && raw.startsWith('﻿pid,trial,condition,mode,video,name,start_iso,end_iso,mental_rating,') && raw.endsWith('\n') && !raw.includes('\r') && rows.length === 2
+      && col('pid') === 'P07' && col('trial') === '3' && col('condition') === 'DARMA' && col('mode') === 'darma' && col('video') === 'a.mp4' && col('name') === 'exp'
+      && col('mental_rating') === '50' && col('mental_tally') === '' && col('variant') === 'raw' && col('raw_tlx') === '35' && col('overall') === '',
+      raw);
+    check('NASA-TLX（URL で開く版）：保存したファイル名と閉じる案内を出し、もう一度保存できる', saved === '結果を保存しました（P07_t03_tlx.csv）。この画面を閉じて、アノテーションツールの画面に戻ってください。'
+      && (await tp.locator('input[value="結果をもう一度保存する"]').count()) === 1, saved);
+    await tp.goto(pageUrl('tlx/nasatlx-ja.html?raw=1'));
+    await rateIn(tp, vals);
+    const [dl2] = await Promise.all([tp.waitForEvent('download'), tp.locator('#div_part1 input.next').click()]);
+    check('NASA-TLX（URL で開く版）：参加者も試行も無ければ noid_tlx.csv', dl2.suggestedFilename() === 'noid_tlx.csv', dl2.suggestedFilename());
+    await tp.close();
+  }
+  // ---- アノテーションツールが開いたタブ（window.opener がある）なら、保存の 2 秒後に閉じる
+  for (const kind of ['tlx', 'sus']) {
+    const op = await ctx.newPage();
+    const rel = kind === 'tlx' ? 'tlx/nasatlx-ja.html?pid=P08&trial=12&raw=1' : 'sus/sus-ja.html?pid=P08&trial=12';
+    await op.goto(pageUrl(kind === 'tlx' ? 'tlx/nasatlx-ja.html' : 'sus/sus-ja.html'));
+    const [tp] = await Promise.all([ctx.waitForEvent('page'), op.evaluate(u => { window.open(u); }, pageUrl(rel))]);
+    tp.on('pageerror', e => errs.push(e.message));
+    await tp.waitForLoadState();
+    if (kind === 'tlx') await rateIn(tp, vals);
+    else for (const [k, r] of (await tp.locator('tbody tr').all()).entries()) await r.locator('td.v button').nth(SUSV[k] - 1).click();
+    const closed = tp.waitForEvent('close', { timeout: 6000 }).then(() => Date.now(), () => null);
+    const t0 = Date.now();   // 押す前から測る（閉じるまでの時間は押してから 2 秒より短くならない）
+    const [dl] = await Promise.all([tp.waitForEvent('download'), tp.locator(kind === 'tlx' ? '#div_part1 input.next' : '#send').click()]);
+    const msg = await tp.locator(kind === 'tlx' ? '#saved' : '#msg').textContent(), t1 = await closed;
+    const want = kind === 'tlx' ? '結果を保存しました（P08_t12_tlx.csv）。まもなくアノテーションツールの画面に戻ります。' : '結果を保存しました（P08_t12_sus.csv）．まもなくアノテーションツールの画面に戻ります．';
+    check(`${kind === 'tlx' ? 'NASA-TLX' : 'SUS'}：開いたタブなら「まもなく戻ります」と出し、保存の 2 秒後に閉じる`, dl.suggestedFilename() === `P08_t12_${kind}.csv` && msg === want && t1 != null && t1 - t0 >= 1950, `${msg} ${t1 && t1 - t0}`);
+    await op.close();
+  }
+
   check('SUS スコア：未回答は 3 とする（rev1 の算出法）', await p.evaluate(() => AH._.survey.susScore({ sus_01: 5 })[0][1] === 55));
+  // URL で開くページの採点（survey/ah-page.js）が core/survey.js の susScore と同じか
+  await p.addScriptTag({ path: path.join(__dirname, '..', 'survey', 'ah-page.js') });
+  const susSame = await p.evaluate(() => {
+    let seed = 3; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    for (let n = 0; n < 200; n++) {
+      const a = Array.from({ length: 10 }, () => (rnd() < 0.1 ? null : Math.floor(rnd() * 5) + 1)), data = {};
+      a.forEach((v, k) => { if (v != null) data[`sus_${String(k + 1).padStart(2, '0')}`] = v; });
+      if (AHPage.susScore(a) !== AH._.survey.susScore(data)[0][1]) return JSON.stringify(a);
+    }
+    return '';
+  });
+  check('SUS スコア：URL で開くページ（survey/ah-page.js）と画面の中（core/survey.js）の採点が同じ', susSame === '', susSame);
 
   check('ページのエラーが無い', !errs.length, errs.join(' / '));
   await browser.close();

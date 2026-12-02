@@ -68,7 +68,7 @@
     if (play) { stop('again'); return; }
     const F = source(), r = refSpan();
     if (!r) {
-      _.hintMsg(F && F.status === 'loading' ? '音声を解析しています。少し待ってから押してください'
+      _.hint(F && F.status === 'loading' ? '音声を解析しています。少し待ってから押してください'
         : RV.file && RV.status === 'error' ? '基準音声の動画の音声を読み込めません' : '基準音声が見つかりません');
       return;
     }

@@ -96,7 +96,7 @@ README・`core/`・`collect-tools.zip` などは，リポジトリの中で使�
 - `range`：評価区間は `setup.json` の `videos` に任せて書かない．同じ動画を試行によって違う区間で評価するときだけ，試行の `range`（`start`，`end`，`bin`，`label`）に書く（`videos` より優先する）．
 - `conditions`・`condition`：実験中にヘッダーの進行（「2 / 4　練習」）の後ろと開始の覆いに出す条件名．全体の `conditions` は方式 id から条件名への対応で，同じ方式の試行に共通の名前を付ける．同じ方式で `options` を変えて別の条件にするとき（カスタムの設計違いなど）は，試行の `condition` に書く（`conditions` より優先する）．どちらも無い試行には何も出さない．参加者に見えるので，条件を推測させたくなければ「条件A」のような中立の名前にする．
 - `survey`：完了の後に開くアンケートの URL．`{pid}`，`{trial}`，`{mode}`，`{condition}`，`{video}`，`{practice}`，`{name}` を置き換える．全体の値は本番の試行だけに使う．試行に書けば練習でも使い，`false` ならその試行では出さない．2 つ以上なら配列で書き，要素は URL の文字列か `{ "url": …, "label": … }`（`label` はボタンの文言）．実験者が終えた試行をやり直すと，完了の後にその試行のアンケートがもう一度出る（同じ参加者・試行の回答が 2 つ届く．後の回答を使う）．
-- `finalSurvey`：最後の試行を終えた後に 1 回だけ開くアンケート（実験全体の感想など）．全体にだけ書く．形は `survey` と同じで，最後の試行のアンケートの後ろにボタンを並べる．置き換えは `{pid}` と `{name}` を使う．
+- `finalSurvey`：最後の試行を終えた後に 1 回だけ開くアンケート（実験全体の感想など）．全体にだけ書く．形は `survey` と同じで，最後の試行のアンケートの後ろにボタンを並べる．置き換えは `{pid}` と `{name}` だけを使う（試行の値の `{trial}`・`{condition}` などは空になり，検査で警告する）．
 - `options`：方式の設定．方式の既定値に重ねる．主なものを下の一覧に示す．
 
 ## 録画の試行
@@ -143,7 +143,7 @@ id は `modes/` のファイル名である．一覧が古い可能性がある�
 | `panas` | PANAS（日本語版 16 項目・6 件法．軸は常に PANA） | 区間ごと | `autoNext`（false．全項目に答えたら次の区間へ），`to9`（false．true で合計を 1〜9 にして区間の値に入れる．false では区間の値を入れずに評価グラフと区間の帯へ合計 8〜48 を出す） |
 | `affectrank` | AffectRank（変化時に 8 方向） | 相対の変化 | ― |
 | `change` | 変化ボタン | 変化の時点 | ― |
-| `custom` | カスタム（設計軸の組み合わせ） | 組み合わせによる | `rep`，`time`，`values`，`input`，`dims`，`scale`，`face`，`trail`，`color`，`border`，`autoNext`，`cuts`，`curve`，`curveInput`（README の「カスタム方式」．`rep: "excel"` と `cuts: "self"` で参加者が区切る Excel になる．`rep: "excel"` と `curve: "on"` で，選んだ区間だけ区間の中の動きをグラフで入れられる（区間内で変化）．`curveInput` で入れ方（`"both"`・`"draw"`・`"template"`）を決める） |
+| `custom` | カスタム（設計軸の組み合わせ） | 組み合わせによる | `rep`，`time`，`values`，`input`，`dims`，`scale`，`look`，`face`，`trail`，`color`，`border`，`autoNext`，`cuts`，`curve`，`curveInput`（README の「カスタム方式」．`rep: "excel"` と `cuts: "self"` で参加者が区切る Excel になる．`rep: "excel"` と `curve: "on"` で，選んだ区間だけ区間の中の動きをグラフで入れられる（区間内で変化）．`curveInput` で入れ方（`"both"`・`"draw"`・`"template"`）を決める．`look` は見た目で，`"plain"`（標準）か元の方式の名前（`feeltrace`・`rcea`・`emujoy`・`darma`・`throttle`・`carma`・`ranktrace`・`key`・`affectgrid`．インタフェースに合うものだけ）．先行研究の方式とそろえるなら，その方式の見た目を書く） |
 
 - 参加者が区間を自分で区切る Excel（`cuts: "self"`）は，ユーザが「グラフは使わない」と言わない限り，区間内で変化を使う形にする．`custom` で `rep: "excel"`，`cuts: "self"`，`curve: "on"` と書く．グラフで入れるボタン（「なぞって評価する」）は `curve: "on"` のときだけ出るからである．専用の `excel` には `curve` が無いので，自分で区切る Excel を頼まれたら `custom` に置き換える（専用と同じ整数にするなら `values: "int"`）．「小数」は `values: "real"`（セルに小数を打てる）のことで，`curve` とは別の設定である．
 - PANAS（`panas`）は 1 区間に 16 項目へ答えるので，再生しながらは答えられない．1 秒ごとの区間で使うなら，試行の `options` に `"autoNext": true` を書き（全項目に答えたら次の区間へ進む．既定は false），`listen` は実験モードの既定（true）のままにする．所要時間の目安は，30 秒の動画を 1 秒ごとで 1 本 8〜12 分．`to9` の既定は false（合計 8〜48 を評価グラフと帯に出す）．声のない区間は 0 キーで「発声なし」の印を付けて飛ばす（評価の対象外．`_panas.csv` の `no_voice`）ので，参加者への説明に入れる．発声者の自己評価の後に他者が評価するときなど，評価の対象にする区間を評価者によらず同じにしたいときは，`setup.json` の `videos` の `novoice`（発声なしの範囲．区間ごとに値を入れる方式 excel・affectgrid・sam・panas・custom に効く．事前に値 0 になり，参加者は変えられない）を使う．発声者の PANAS の `_panas.csv` からは `node tools/novoice-from-panas.js <csv> <動画名>` で作れる（README の「発声なしを事前に設定する」）．`novoice` は `setup.json` に書くので，この skill は書かず，ユーザに貼ってもらう．連続の方式・変化の方式・録画の試行には効かない（`exp-check` が警告する）．依頼に書かれていなければ，区間の長さと動画の長さを聞いて，所要時間を伝える．`exp-check` は `options` の綴りを検査しないので，書いた後に綴りを読み返す．
@@ -167,7 +167,7 @@ id は `modes/` のファイル名である．一覧が古い可能性がある�
 
    例：`…/viewform?usp=pp_url&entry.111111=PID&entry.222222=COND` → `…/viewform?usp=pp_url&entry.111111={pid}&entry.222222={condition}`（`entry.` の後ろの番号はフォームごとに違う）
 3. `{pid}` が無い URL は検査で警告になる．外部のサイト（NASA-TLX など）で事前入力ができないものは，警告が残ることを報告で伝える．
-4. `finalSurvey` で使える置き換えは `{pid}` と `{name}` だけである（実験全体の 1 回なので，条件は無い）．
+4. `finalSurvey` で使える置き換えは `{pid}` と `{name}` だけである（実験全体の 1 回なので，条件は無い）．ほかの置き換えは空になり，検査で警告する．
 5. もしNASA-TLX をアンケートに使うときは，結果の保存に気をつける．公開されている HTML 版の NASA-TLX には，結果を画面に出すだけでファイルに保存しないものがある．
    - 結果を CSV で保存する同梱の版（リポジトリの `tlx/nasatlx-ja.html`）を，GitHub Pages の URL で開く．参加者・試行・条件・実験名を URL の後ろで渡す．
      `{ "url": "https://ahaloudmethod.github.io/Ahnotation/tlx/nasatlx-ja.html?pid={pid}&trial={trial}&cond={condition}&name={name}", "label": "NASA-TLX" }`

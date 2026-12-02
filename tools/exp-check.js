@@ -6,13 +6,15 @@ const path = require('path');
 const { check, merge, rangeFor, conditionFor, formPaths, lintForm } = require('../core/exp-check');
 
 const ROOT = path.resolve(__dirname, '..');
-// 方式は index.html が読み込むもの（modes/_shared.js を除く）。表示名は各ファイルの登録（id と同じ行の label）
+// 方式は index.html が読み込むもの（modes/_shared.js を除く）。表示名は各ファイルの登録（id と同じ行の label）。
+// 検査に使う性質（passes・cells）は、ブラウザの modeTraits（core/exp-check.js）が定義から引くものを登録（AH.register の後）のソースから読む
 function modeList() {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   return [...html.matchAll(/<script src="modes\/(\w+)\.js"><\/script>/g)].map(m => m[1]).filter(id => id !== '_shared').map(id => {
     const src = fs.readFileSync(path.join(ROOT, 'modes', id + '.js'), 'utf8');
     const m = src.match(new RegExp(`id: '${id}'[^\\n]*?label: '([^']*)'`));
-    return { id, label: m ? m[1] : id };
+    const reg = src.slice(src.indexOf('AH.register({'));
+    return { id, label: m ? m[1] : id, passes: /\boptions: \{[^}\n]*\baxis:/.test(reg), cells: /\bmodel: 'table'/.test(reg) || /\bget model\(\)/.test(reg) };
   });
 }
 // 評価軸の組は core/axes.js の SETS のキー
@@ -33,7 +35,7 @@ function main(arg) {
   const sf = path.join(dir, 'setup.json');
   if (fs.existsSync(sf)) { try { setup = read(sf); } catch (e) { console.log(`setup.json を JSON として読めません：${e.message}`); return 1; } }
   const modes = modeList();
-  const { errors, warnings } = check(exp, { modes: modes.map(m => m.id), axes: axesList(), has: p => fs.existsSync(path.join(dir, p)) && fs.statSync(path.join(dir, p)).isFile() }, setup);
+  const { errors, warnings } = check(exp, { modes, axes: axesList(), has: p => fs.existsSync(path.join(dir, p)) && fs.statSync(path.join(dir, p)).isFile() }, setup);
   // 画面の中のアンケートの定義（survey・finalSurvey の form）を読んで検査する（ブラウザで開いたときと同じ）
   if (!errors.length) for (const fp of formPaths(exp)) {
     let def;

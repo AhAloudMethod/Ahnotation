@@ -7,7 +7,7 @@
 (() => {
   const _ = AH._;
   const { $, S, video, r2, clamp, addLog, writeMode, setArmed } = _;
-  const DEAD = 0.08;       // ジョイスティックの遊び（modes/_shared.js の dead と同じ）
+  const DEAD = 0.08;       // ジョイスティックの遊び
   const JOY_GRAB = 0.5;    // 自動：別の機器のスティックをここまで倒したら、そちらをジョイスティックにする
   const SL_GRAB = 0.2;     // 自動：別の機器のスライダーをここまで動かしたら、そちらをスライダーにする
   const SL_NOISE = 0.02;   // スライダーの揺れとみなす幅（これを超えたら「動かした」。値にすると 0.08）

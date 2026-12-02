@@ -41,7 +41,7 @@
     return { cfgFile: base == null ? null : get('experiment.json'), setupFile: get('setup.json') || null, get, videos };
   }
   const readJSON = async f => JSON.parse((await f.text()).replace(/^﻿/, ''));   // 書き出したファイルは BOM で始まる
-  const env = get => ({ modes: Object.keys(modes), axes: Object.keys(_.AXES), has: p => !!get(p) });
+  const env = get => ({ modes: Object.values(modes).map(E.modeTraits), axes: Object.keys(_.AXES), has: p => !!get(p) });
 
   // ---------- 結果の zip をブラウザ（IndexedDB）に残す ----------
   // キーは「実験名|参加者|試行の番号」（やり直した回は |redo1 など、途中で抜けたものは末尾に |partial）。値は { name, blob, exp, pid, trial, time }
@@ -299,7 +299,7 @@
       const e = r.edges, end = e[e.length - 1];
       if (end > D + tol) return `評価区間の終了（${end} 秒）が動画の長さ（${D.toFixed(3)} 秒）を超えています`;
       const edges = self ? [e[0], end] : e.slice(); edges[edges.length - 1] = Math.min(end, D);
-      if (sec1) { const s0 = edges[0], e1 = edges[edges.length - 1]; setRange({ edges: null, start: s0, bin: 1, label, target: e1, count: _.countFor(s0, Math.max(s0 + 1, e1), 1) }); return null; }
+      if (sec1) { _.uniformRange(1, edges[0], edges[edges.length - 1], { label, labelZero }); return null; }
       setRange({ edges, start: edges[0], target: edges[edges.length - 1], count: edges.length - 1, bin: r.bin || 1, label });
       return null;
     }
@@ -307,7 +307,7 @@
     if (end > D + tol) return `評価区間の終了（${end} 秒）が動画の長さ（${D.toFixed(3)} 秒）を超えています`;
     if (start >= Math.min(end, D)) return `評価区間の開始（${start} 秒）が終了より後ろです`;
     const e = Math.min(end, D);
-    if (sec1) setRange({ edges: null, start, bin: 1, label, target: e, count: _.countFor(start, Math.max(start + 1, e), 1) });
+    if (sec1) _.uniformRange(1, start, e, { label, labelZero });
     else if (self) setRange({ edges: [start, e], start, bin, label, target: e, count: 1 });
     else setRange({ edges: null, start, bin, label, target: e, count: _.countFor(start, Math.max(start + bin, e), bin) });
     return null;
@@ -332,6 +332,8 @@
     X.range = E.rangeFor(X.cfg, t);
     _.selectMode(t.mode);
     S.meta.options = { ...S.meta.options, ...(t.options || {}) };
+    // 機器で入力する方式（device：DARMA・CARMA・入力がゲームパッドのカスタム）は、マウスでグラフをなぞる編集を既定で切る。試行の settings に graphEdit があればそれに従う
+    if (!(t.settings && 'graphEdit' in t.settings) && _.M && _.M.device && _.M.device()) X.set.graphEdit = false;
     applySettings(X.set);
     _.remount();
     if (t.record) { setState('pick'); return; }
@@ -557,10 +559,18 @@
       // 録画の試行は、参加者が「開始」を押す前なら実験者が評価区間を合わせ直せる（やり直しの回は読み込んだ評価があるので出さない）
       const realign = X.trials[X.i].record && X.file && !S.meta.experiment.redo;
       const order = ps ? `<p>この試行では、${ps.map(axName).join('、')}の順に 1 軸ずつ評価します。最初は${axName(ps[0])}です。</p>` : '';
+      // 別ウィンドウ（videoWindow）：ヘッダーのボタンは覆いに隠れるので、覆いにも出す。開始の後はどちらも出さない
+      const vw = !!X.set.videoWindow, vwLabel = () => (document.body.classList.contains('vwin') ? '動画を戻す（実験者の方へ）' : '動画を別ウィンドウに出す（実験者の方へ）');
       cover(head + order + '<p>準備ができたら「開始」を押してください。</p><button id="expStart" type="button" class="expMain">開始</button>'
-        + (realign ? '<p class="expRealign"><button id="expRealign" type="button">評価区間を合わせ直す（実験者の方へ）</button></p>' : ''));
+        + (realign ? '<p class="expRealign"><button id="expRealign" type="button">評価区間を合わせ直す（実験者の方へ）</button></p>' : '')
+        + (vw ? `<p class="expRealign"><button id="expVwin" type="button">${vwLabel()}</button></p>` : ''));
       $('expStart').addEventListener('click', start);   // フォーカスは置かない（Space で誤って始めないように）
       if (realign) $('expRealign').addEventListener('click', e => { e.currentTarget.blur(); realignRec(); });
+      if (vw) $('expVwin').addEventListener('click', e => {
+        const b = e.currentTarget; b.blur();
+        if (document.body.classList.contains('vwin')) _.closeVideoWindow(); else _.openVideoWindow();
+        b.textContent = vwLabel();
+      });
     } else if (st === 'pass') {
       const cur = axName(ps[pn]), prev = axName(ps[pn - 1]);
       cover(head + `<h2>次は${esc(cur)}を評価します</h2><p>${esc(prev)}の評価は終わりました。同じ動画を最初から見ながら、今度は${esc(cur)}を評価します。</p>`
@@ -617,19 +627,20 @@
   // アンケートの一覧 [{ url, label } か { form, builtin, id, label }]：試行の survey（false なら無し）、なければ全体の survey（練習の試行には使わない）。
   // final なら、実験の後に 1 回だけ答える finalSurvey を後ろに足す。
   // どちらも URL の文字列か、URL の文字列・{ url, label }・{ form, label }・{ builtin, label } の配列。URL の {pid} などを試行の値に置き換える。
+  // finalSurvey は実験全体のアンケートなので {pid} と {name} だけを置き換え、試行の値（{trial}・{condition} など）は空にする（exp-check が警告する）。
   // form（実験フォルダの定義）と builtin（同梱の雛形）は画面の中で出す（core/survey.js）。id は回答の表の survey 列（無ければ定義のファイル名か雛形の名前）
   function surveys(i, final) {
     const t = X.trials[i];
     const val = { pid: X.pid, trial: i + 1, mode: t.mode, condition: cond(t), video: vidName(t), practice: t.practice ? 1 : 0, name: X.cfg.name };
-    const fill = u => u.replace(/\{(pid|trial|mode|condition|video|practice|name)\}/g, (_m, k) => encodeURIComponent(val[k]));
-    const item = s => {
-      if (typeof s === 'string') return { url: fill(s) };
-      if (s.url != null) return { url: fill(s.url), label: s.label };
+    const fill = (u, whole) => u.replace(/\{(pid|trial|mode|condition|video|practice|name)\}/g, (_m, k) => (whole && k !== 'pid' && k !== 'name' ? '' : encodeURIComponent(val[k])));
+    const item = (s, whole) => {
+      if (typeof s === 'string') return { url: fill(s, whole) };
+      if (s.url != null) return { url: fill(s.url, whole), label: s.label };
       if (s.form != null) return { form: (X.cfg._forms || new Map()).get(s.form), id: s.id || s.form.split('/').pop().replace(/\.json$/i, ''), label: s.label };
       return { builtin: s.builtin, id: s.id || s.builtin, label: s.label, target: s.target };
     };
-    const list = tpl => !tpl ? [] : (Array.isArray(tpl) ? tpl : [tpl]).map(item);
-    return [...list(t.survey !== undefined ? t.survey : t.practice ? null : X.cfg.survey), ...(final ? list(X.cfg.finalSurvey) : [])];
+    const list = (tpl, whole) => !tpl ? [] : (Array.isArray(tpl) ? tpl : [tpl]).map(s => item(s, whole));
+    return [...list(t.survey !== undefined ? t.survey : t.practice ? null : X.cfg.survey), ...(final ? list(X.cfg.finalSurvey, true) : [])];
   }
   const inPage = s => s.url == null;
   // 経過時間：操作ログの最後の task_start から。途中で抜けて再開した試行は、操作ログの経過時間と同じく続きから数える（要約の task_ms と合う）
@@ -745,9 +756,7 @@
   function videoEntry(r, dur) {
     const r4 = x => +(+x).toFixed(4), d = dur ? { duration: +dur.toFixed(3) } : {};
     if (r.edges) return { edges: r.edges.map(r4), label: r.label || 'countdown', ...d };
-    const full = r.start + r.count * r.bin;
-    const end = r.target != null ? Math.min(full, Math.max(r.target, full - r.bin + 1e-3)) : full;
-    return { start: r4(r.start), end: r4(end), bin: r.bin, label: r.label || 'countdown', ...d };
+    return { start: r4(r.start), end: r4(_.rangeEndOf(r)), bin: r.bin, label: r.label || 'countdown', ...d };
   }
   async function setupExport(list) {
     const { videos, setupFile, cfgFile } = readFolder(list);

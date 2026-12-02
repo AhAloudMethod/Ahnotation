@@ -3,9 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
-const { readTrialZip, csvParse, csvWrite } = require('./lib');
+const { participantDirs, readDataZips, KEYS, keysOf, csvParse, csvWrite } = require('./lib');
 
-const KEYS = ['participant', 'trial', 'practice', 'condition', 'method', 'video', 'redo'];
 const SUMMARY = 'trials.csv';   // 要約は zip ごとに「その時点までの全試行」が入る
 
 const endOf = t => Date.parse(t.endIso) || 0;
@@ -16,7 +15,11 @@ const later = (a, b) => {
   return b.name.length < a.name.length ? b : a;
 };
 
-// 参加者ごとの zip から，試行ごとに採用する 1 つを選ぶ．除いたもの（途中終了・やり直し前・重複）は skipped へ
+// 参加者ごとの zip から，試行ごとに採用する 1 つを選ぶ．除いたもの（途中終了・やり直し前・重複）は skipped へ．
+// 試行の zip を採る規則は目的ごとに 3 か所にあり，わざと違う：
+//   ここ（表にまとめる・行動指標・一致度）：分析に使うので途中で抜けた _partial は採らない．同じ回の重複は名前の短い元のファイルを採る
+//   collect.js の planCollect：録画に名前を付けるため，完了したものが無い試行は _partial も採る（録画を _本番_partial と名付ける）
+//   core/experiment.js の lastZip：ブラウザに残した zip から，試行をやり直す元を選ぶ（完了したものの最も新しい保存時刻）
 function adopt(trials, skipped) {
   const byTrial = new Map();
   for (const t of trials) {
@@ -79,20 +82,15 @@ function stack(tables, keys) {
 function aggregate(expDir) {
   const dataDir = path.join(expDir, 'データ'), outDir = path.join(dataDir, '全員分');
   const skipped = [], all = [];
-  const people = fs.existsSync(dataDir) ? fs.readdirSync(dataDir, { withFileTypes: true }).filter(d => d.isDirectory() && d.name !== '全員分').map(d => d.name) : [];
-  for (const p of people) {
-    const zdir = path.join(dataDir, p, 'annotator');
-    if (!fs.existsSync(zdir)) continue;
-    for (const f of fs.readdirSync(zdir).filter(n => /\.zip$/i.test(n)).sort()) {
-      const t = readTrialZip(path.join(zdir, f));
-      if (t) all.push(t); else skipped.push(`${f}（実験モードの zip として読めません）`);
-    }
+  const people = participantDirs(dataDir);
+  for (const { file, trial } of readDataZips(dataDir)) {
+    if (trial) all.push(trial); else skipped.push(`${file}（実験モードの zip として読めません）`);
   }
   const adopted = adopt(all, skipped);
   const bySuffix = new Map();
   const add = (suf, table) => bySuffix.set(suf, [...(bySuffix.get(suf) || []), table]);
   for (const t of adopted) {
-    const prefix = { participant: t.pid, trial: String(t.trial + 1), practice: t.practice ? '1' : '0', condition: t.condition, method: t.method, video: t.video, redo: String(t.redo) };
+    const prefix = keysOf(t);
     for (const c of t.csvs) if (c.suffix !== SUMMARY) add(c.suffix, { prefix, rows: csvParse(c.text) });
   }
   // 要約は参加者ごとに最も遅く終えた zip のものだけ（試行の列はすでに入っているので，参加者だけを足す）

@@ -44,19 +44,19 @@
     return [fromSession(parse(await file.text()), file.name)];
   }
   const who = r => [r.pid, r.trial ? `試行 ${r.trial}` : ''].filter(Boolean).join(' ');
-  const rangeEndOf = r => (r.edges ? r.edges[r.edges.length - 1] : r.target != null ? r.target : r.start + r.count * r.bin);
 
   // ---------- 評価区間の欄：発声者の区切りを読み込む ----------
   // 開いている動画と同じ名前（無ければ同じ大きさ）の結果を選ぶ。どれも違えば確かめてから当てる。取り消し（Ctrl+Z）で戻せる
   async function loadForVideo(files) {
-    if (!S.meta.duration) { _.hintMsg('先に動画を開いてください'); return; }
+    if (!S.meta.duration) { _.hint('先に動画を開いてください'); return; }
     let list = [];
     try { for (const f of files) list.push(...await readSpeaker(f)); } catch (err) { alert('発声者の結果を読めません：' + err.message); return; }
     const size = +(S.videoSig || '').split(':')[0] || null;
     const r = list.find(x => x.video === S.meta.video_file) || list.find(x => size && x.size === size) || list[0];
     if (r.video !== S.meta.video_file && !(size && r.size === size)
       && !confirm(`発声者の結果の動画（${r.video || '不明'}）と、開いている動画（${S.meta.video_file}）が違います。このまま区切りを当てますか？`)) return;
-    if (rangeEndOf(r.range) > S.meta.duration + 0.02) { alert(`発声者の評価区間の終了（${rangeEndOf(r.range)} 秒）が動画の長さを超えています`); return; }
+    const end = _.rangeEndOf(r.range);
+    if (end > S.meta.duration + 0.02) { alert(`発声者の評価区間の終了（${end} 秒）が動画の長さを超えています`); return; }
     const before = S.data ? _.undoPoint() : null;
     _.setRange({ ...r.range, edges: Array.isArray(r.range.edges) ? r.range.edges.slice() : null });
     if (before) _.pushUndo(before);

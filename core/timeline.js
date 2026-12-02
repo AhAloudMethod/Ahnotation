@@ -182,10 +182,15 @@
   let edit = null, seeking = false;
   // 区間内で変化（core/curve.js）はグラフだけで入れるので、設定に関わらずいつも編集できる
   const graphEditable = () => ($('graphEdit').checked || _.curveOn()) && model() !== 'events' && !(_.M && _.M.derivedCells) && !!video.src && !_.reviewing();   // derivedCells：区間の値を回答から作る方式（PANAS）は、グラフで値を置けない（押すとシークになる）
+  // グラフの高さ y にある段の軸（上が快度、下が覚醒度）
+  const laneAt = (G, y) => (y < (G.lanes[0].y1 + G.lanes[1].y0) / 2 ? 'v' : 'a');
+  // 方式が評価している軸だけをグラフで編集できる（graphAxes。CARMA・RankTrace は今の回の軸、カスタムは評価する軸）。ほかの段を押すとシークになる
+  const axisEditable = ax => !(_.M && _.M.graphAxes) || _.M.graphAxes().includes(ax);
   // 設定を切って区間内で変化だけで編集できるとき、押した所が変化の区間か（カーソルの形に使う。押したときの判定は pointerdown）
   const curveHere = (x, y) => {
+    const G = geom(), axis = laneAt(G, y);
+    if (!axisEditable(axis)) return false;
     if ($('graphEdit').checked || model() === 'series') return true;
-    const G = geom(), axis = y < (G.lanes[0].y1 + G.lanes[1].y0) / 2 ? 'v' : 'a';
     return _.curveSeriesAt(axis, G.tOf(x));
   };
   // なぞった範囲の値を描き換え、その直後は編集前の値に戻す（core/series.js の rewriteFrames）。
@@ -247,9 +252,10 @@
     tl.setPointerCapture(e.pointerId);
     const Gd = geom();
     if (y >= r.height - RULER || !graphEditable() || (Gd.f0Lane && y >= Gd.f0Lane.top)) { seeking = true; _.seekTo(geom().tOf(e.clientX - r.left)); return; }
-    const G = geom(), axis = y < (G.lanes[0].y1 + G.lanes[1].y0) / 2 ? 'v' : 'a';
+    const G = geom(), axis = laneAt(G, y);
     const LA = G.lanes.find(l => l.ax === axis);
     const tP = G.tOf(e.clientX - r.left);
+    if (!axisEditable(axis)) { seeking = true; _.seekTo(tP); return; }
     if (_.curveOn() && _.M.curveSelect) { const s = binAt(tP); if (s >= 0 && s < nSec()) _.M.curveSelect(s); }   // 押した区間をパネルのボタンの対象にする
     // 「グラフをなぞって値を編集する」が切ってあれば、区間内で変化でもグラフで入れるのは変化の区間だけにする。
     // 普通の区間はほかの条件と同じくシークにし、普通のセルの値はセルに打って入れる
@@ -363,7 +369,7 @@
   }
 
   // C キー（core/keys.js と Excel のセル）：今表示しているフレームの始まりで区切る。右クリックで区切れるときだけ効く
-  const cutNow = () => { if (!cutsEditable()) return false; _.addCut(_.frameStart ? _.frameStart(video.currentTime) : video.currentTime); return true; };
+  const cutNow = () => { if (!cutsEditable()) return false; _.addCut(_.nowT()); return true; };
 
   Object.assign(_, { refresh, cutNow, tlView, tlViewReset });
 })();

@@ -3,7 +3,7 @@
 const { chromium } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
-const { URL, VID, BROWSER, out } = require('./_env');
+const { URL, VID, BROWSER, out, waitDownload } = require('./_env');
 const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
 
 const DIR = out('exp_setupdiff');
@@ -42,8 +42,8 @@ fs.writeFileSync(path.join(DIR, 'setup.json'), JSON.stringify({ settings: { list
   await p.click('#esUseScreen');
   const s2 = await look();
   check('「画面の設定に合わせる」で違う欄を画面の値にし，案内を消す', s2.cbListen && s2.cbF0 && s2.note === '' && s2.listen === '', JSON.stringify(s2));
-  await p.click('#esSave'); await p.waitForTimeout(300);
-  const d = downloads.find(x => x.suggestedFilename() === 'setup.json');
+  await p.click('#esSave');
+  const d = await waitDownload(downloads, 'setup.json');
   const su = d ? JSON.parse(fs.readFileSync(await d.path(), 'utf8').replace(/^﻿/, '')) : {};
   check('保存した setup.json に画面の値が入る（評価区間はそのまま）', su.settings && su.settings.listen === true && su.settings.f0 === true && su.settings.review === true && su.videos['a.mp4'].end === 4, JSON.stringify(su.settings));
 

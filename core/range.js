@@ -1,7 +1,7 @@
 // 評価区間（動画の時刻とは独立）とその設定欄
 (() => {
   const _ = AH._;
-  const { $, video, S, clamp, addLog } = _;
+  const { $, video, S, clamp, addLog, hint } = _;
   // ---------- 評価区間（動画の時刻とは独立） ----------
   // start: 区間0が始まる動画時刻、count: 区間の数、bin: 1区間の長さ（秒）、label: 列の表記、
   // target: 決めた終了。開始・区間の長さを変えたら、いつもここから区間の数を決め直す（揃えた終了から決め直すと終了が手前へ縮んでいった）。
@@ -14,11 +14,13 @@
   const E = () => RG().edges || null;
   const nSec = () => (E() ? E().length - 1 : RG().count);
   const binStart = s => (E() ? E()[clamp(s, 0, E().length - 1)] : RG().start + s * RG().bin);
-  // 評価区間の終わり：決めた終了（最後の区間の中にあるとき）か、区間の区切り
-  const rangeEnd = () => {
-    if (E()) return E()[E().length - 1];
-    const r = RG(), full = binStart(r.count); return r.target != null ? Math.min(full, Math.max(r.target, full - r.bin + 1e-3)) : full;
+  // 評価区間の終わり：区切りを置いたときは最後の区切り、等間隔なら決めた終了（最後の区間の中にあるとき）か区間の区切り。
+  // r は評価区間の形（今の区間のほか、覚えてある区間・発声者の結果の区間にも使う）
+  const rangeEndOf = r => {
+    if (r.edges) return r.edges[r.edges.length - 1];
+    const full = r.start + r.count * r.bin; return r.target != null ? Math.min(full, Math.max(r.target, full - r.bin + 1e-3)) : full;
   };
+  const rangeEnd = () => rangeEndOf(RG());
   const binEnd = s => (s >= nSec() - 1 ? rangeEnd() : binStart(s + 1));   // 区間 s の終わり（最後の区間は短いことがある）
   const binAt = t => {
     const e = E(); if (!e) return Math.floor((t - RG().start) / RG().bin + 1e-6);
@@ -35,9 +37,7 @@
     let s = binAt(t);
     if (s === n && t >= (S.meta.duration || 0) - 0.05) s = n - 1;
     if (s >= 0 && s < n && (s < n - 1 || t < rangeEnd() + 0.05)) return s;   // 最後の区間は決めた終了まで
-    const el = $('hint');
-    el.classList.remove('ok'); el.textContent = '評価区間外です'; el.hidden = false;
-    clearTimeout(inputSec.tm); inputSec.tm = setTimeout(() => { el.hidden = true; }, 2500);
+    hint('評価区間外です');
     addLog('input_out_of_range', { detail: 't=' + t.toFixed(3) });
     return null;
   }
@@ -121,7 +121,7 @@
   for (const id of ['rgStart', 'rgEnd', 'rgCount', 'rgBin', 'rgLabel']) $(id).addEventListener('change', undoable(() => onRangeInput(id)));
   const setEnd = undoable(end => { if (E()) { setBounds(null, end); return; } const r = RG(); setRange({ count: countFor(r.start, Math.max(r.start + r.bin, end), r.bin), target: end }); });
   // 今の時刻：今表示しているフレームの始まりに揃える（1フレーム移動で合わせた位置をそのまま区切りにする）
-  const nowT = () => (_.frameStart ? _.frameStart(video.currentTime) : +video.currentTime.toFixed(3));
+  const nowT = () => _.frameStart(video.currentTime);
   $('rgNow').addEventListener('click', undoable(e => { if (E()) { setBounds(nowT(), null); e.target.blur(); return; } const r = RG(), target = r.target ?? (r.start + r.count * r.bin), start = nowT(); setRange({ start, count: countFor(start, Math.max(start + r.bin, target), r.bin) }); e.target.blur(); }));
   $('rgEndNow').addEventListener('click', e => { setEnd(nowT()); e.target.blur(); });
   $('rgFit').addEventListener('click', e => { setEnd(S.meta.duration); e.target.blur(); });
@@ -145,15 +145,11 @@
   function itemsMerge(s) { const it = S.data && S.data.items; if (it && it.length > s) { if (!it[s - 1] && it[s]) it[s - 1] = it[s]; it.splice(s, 1); } }
   function cellsSplit(s) { itemsSplit(s); for (const ax of ['v', 'a']) { const c = S.data && S.data.cells[ax]; if (c && c.length > s) c.splice(s + 1, 0, c[s]); } }
   function cellsMerge(s) { itemsMerge(s); for (const ax of ['v', 'a']) { const c = S.data && S.data.cells[ax]; if (c && c.length > s) { if (c[s - 1] == null && c[s] != null) c[s - 1] = c[s]; c.splice(s, 1); } } }
-  function hintMsg(msg) {
-    const el = $('hint'); el.classList.remove('ok'); el.textContent = msg; el.hidden = false;
-    clearTimeout(hintMsg.tm); hintMsg.tm = setTimeout(() => { el.hidden = true; }, 2500);
-  }
   const addCut = undoable(t => {
     const e = edgesNow(), tol = tailTol();
     t = r4(t);
-    if (t <= e[0] + tol || t >= e[e.length - 1] - tol) { hintMsg('評価区間の中で区切ってください'); return false; }
-    if (e.some(x => Math.abs(x - t) < tol)) { hintMsg('すでに区切りがあります'); return false; }
+    if (t <= e[0] + tol || t >= e[e.length - 1] - tol) { hint('評価区間の中で区切ってください'); return false; }
+    if (e.some(x => Math.abs(x - t) < tol)) { hint('すでに区切りがあります'); return false; }
     const s = e.findIndex(x => x > t) - 1;
     e.splice(s + 1, 0, t); cellsSplit(s); _.curveSplitAt(t);   // 区間内で変化の形の記録も切り分ける
     setEdges(e); addLog('range_cut', { value: 'add', detail: `t=${t} split=${s}` });
@@ -161,7 +157,7 @@
   });
   const delCut = undoable(t => {
     const e = edgesNow();
-    if (e.length <= 2) { hintMsg('消せる区切りがありません'); return false; }
+    if (e.length <= 2) { hint('消せる区切りがありません'); return false; }
     let i = 1; for (let k = 2; k < e.length - 1; k++) if (Math.abs(e[k] - t) < Math.abs(e[i] - t)) i = k;
     const x = e[i]; e.splice(i, 1); cellsMerge(i);
     setEdges(e); addLog('range_cut', { value: 'delete', detail: `t=${x} merge=${i}` });
@@ -191,13 +187,13 @@
       while (e.length > 2 && e[e.length - 2] >= end - tailTol()) e.pop();
       e[e.length - 1] = end;
     }
-    if (e[e.length - 1] <= e[0]) { hintMsg('終了は開始より後にしてください'); syncRangeUI(); return; }
+    if (e[e.length - 1] <= e[0]) { hint('終了は開始より後にしてください'); syncRangeUI(); return; }
     setEdges(e);
   }
-  // 区切りを等間隔（bin 秒ごと）にする。開始と終了はそのまま（Excel の区切り「1秒固定」で使う）
-  function uniformRange(bin = 1) {
-    const start = binStart(0), end = rangeEnd();
-    setRange({ edges: null, start, bin, target: end, count: countFor(start, Math.max(start + bin, end), bin) });
+  // 区切りを等間隔（bin 秒ごと）にする。開始と終了は渡さなければ今のまま（Excel の区切り「1秒固定」で使う）。
+  // 実験モードの「1秒固定」の試行は setup.json の開始・終了と、列の表記などの項目（more）を渡す（core/experiment.js）
+  function uniformRange(bin = 1, start = binStart(0), end = rangeEnd(), more = {}) {
+    setRange({ edges: null, start, bin, target: end, count: countFor(start, Math.max(start + bin, end), bin), ...more });
   }
   $('cutAdd').addEventListener('click', e => { addCut(nowT()); e.currentTarget.blur(); });
   $('cutDel').addEventListener('click', e => { delCut(video.currentTime || 0); e.currentTarget.blur(); });
@@ -210,11 +206,11 @@
   }));
   $('cutList').addEventListener('change', undoable(e => {
     const e0 = edgesNow(), xs = e.target.value.split(/[,、，\s]+/).filter(Boolean).map(Number);
-    if (xs.some(x => !isFinite(x))) { hintMsg('秒数をカンマで区切りで入力してください'); syncRangeUI(); return; }
+    if (xs.some(x => !isFinite(x))) { hint('秒数をカンマで区切りで入力してください'); syncRangeUI(); return; }
     const inner = xs.filter(x => x > e0[0] + tailTol() && x < e0[e0.length - 1] - tailTol());
     if (!inner.length) { $('cutReset').click(); e.target.blur(); return; }
     setEdges([e0[0], ...inner, e0[e0.length - 1]]); addLog('range_cut', { value: 'list', detail: inner.join(' ') }); e.target.blur();
   }));
 
-  Object.assign(_, { uniformRange, hintMsg, countFor, addCut, delCut, moveCut, cutEdges: edgesNow, setCutEdges: setEdges, loadRange, storeRange, saveRange, setRange, setEnd, defaultRange, RG, nSec, binStart, binEnd, rangeEnd, binAt, curSec, inputSec, inRange, secLabel, rangeSig, syncRangeUI });
+  Object.assign(_, { uniformRange, nowT, countFor, addCut, delCut, moveCut, cutEdges: edgesNow, setCutEdges: setEdges, loadRange, storeRange, saveRange, setRange, setEnd, defaultRange, RG, nSec, binStart, binEnd, rangeEnd, rangeEndOf, binAt, curSec, inputSec, inRange, secLabel, rangeSig, syncRangeUI });
 })();
