@@ -1,6 +1,8 @@
 // 画面の配置：1画面に収まるか（ページがスクロールしない）、動画の別窓（キーの転送・閉じたら戻る）
 const { chromium } = require('playwright-core');
-const { URL, VID, BROWSER } = require('./_env');
+const fs = require('fs');
+const path = require('path');
+const { URL, VID, BROWSER, out } = require('./_env');
 const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
 
 (async () => {
@@ -94,6 +96,27 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
   const [pop2] = await Promise.all([p.waitForEvent('popup'), p.click('#vwinBtn')]);
   await p.waitForTimeout(300); await p.click('#vwinBtn'); await p.waitForTimeout(300);
   check('ボタンで動画を戻す', await p.evaluate(() => AH.video.parentElement.id === 'stage') && pop2.isClosed());
+  // 実験モード：開始の覆いがヘッダーを隠すので、覆いに「動画を別ウィンドウに出す（実験者の方へ）」を出す（videoWindow を許した試行だけ）
+  {
+    const dir = out('exp_vwin'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(VID, path.join(dir, 'a.mp4')); fs.copyFileSync(VID, path.join(dir, 'b.mp4'));
+    fs.writeFileSync(path.join(dir, 'experiment.json'), JSON.stringify({ name: 'vwtest', participants: { P01: [
+      { mode: 'emujoy', video: 'a.mp4' }, { mode: 'emujoy', video: 'b.mp4', settings: { videoWindow: false } }] } }));
+    const c = await browser.newContext({ viewport: { width: 1366, height: 768 } }), q = await c.newPage();
+    q.on('pageerror', e => errs.push(e.message)); q.on('dialog', d => d.accept());
+    await q.goto(URL); await q.setInputFiles('#expDir', dir); await q.waitForSelector('#expGo'); await q.click('#expGo');
+    await q.waitForFunction(() => AH._.expState() === 'ready');
+    const [w] = await Promise.all([q.waitForEvent('popup'), q.click('#expVwin')]);
+    await q.waitForTimeout(300);
+    const on = await q.evaluate(() => ({ away: AH.video.ownerDocument !== document, label: document.getElementById('expVwin').textContent }));
+    await q.click('#expVwin'); await q.waitForTimeout(300);
+    const off = await q.evaluate(() => ({ back: AH.video.parentElement.id === 'stage', label: document.getElementById('expVwin').textContent }));
+    check('実験モードの開始の覆いの「動画を別ウィンドウに出す」で動画を出し、もう一度押すと戻す', on.away && on.label.includes('戻す') && off.back && w.isClosed() && off.label.includes('別ウィンドウ'), JSON.stringify({ on, off }));
+    await q.reload(); await q.setInputFiles('#expDir', dir); await q.waitForSelector('#expGo'); await q.selectOption('#expFrom', { index: 1 }); await q.click('#expGo');
+    await q.waitForFunction(() => AH._.expState() === 'ready');
+    check('videoWindow を切った試行では、覆いに別ウィンドウのボタンを出さない', !(await q.$('#expVwin')));
+    await c.close();
+  }
   console.log('ERRORS:', errs.length ? errs.join(' | ') : 'none');
   await browser.close();
 })();

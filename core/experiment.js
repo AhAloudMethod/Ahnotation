@@ -559,10 +559,18 @@
       // 録画の試行は、参加者が「開始」を押す前なら実験者が評価区間を合わせ直せる（やり直しの回は読み込んだ評価があるので出さない）
       const realign = X.trials[X.i].record && X.file && !S.meta.experiment.redo;
       const order = ps ? `<p>この試行では、${ps.map(axName).join('、')}の順に 1 軸ずつ評価します。最初は${axName(ps[0])}です。</p>` : '';
+      // 別ウィンドウ（videoWindow）：ヘッダーのボタンは覆いに隠れるので、覆いにも出す。開始の後はどちらも出さない
+      const vw = !!X.set.videoWindow, vwLabel = () => (document.body.classList.contains('vwin') ? '動画を戻す（実験者の方へ）' : '動画を別ウィンドウに出す（実験者の方へ）');
       cover(head + order + '<p>準備ができたら「開始」を押してください。</p><button id="expStart" type="button" class="expMain">開始</button>'
-        + (realign ? '<p class="expRealign"><button id="expRealign" type="button">評価区間を合わせ直す（実験者の方へ）</button></p>' : ''));
+        + (realign ? '<p class="expRealign"><button id="expRealign" type="button">評価区間を合わせ直す（実験者の方へ）</button></p>' : '')
+        + (vw ? `<p class="expRealign"><button id="expVwin" type="button">${vwLabel()}</button></p>` : ''));
       $('expStart').addEventListener('click', start);   // フォーカスは置かない（Space で誤って始めないように）
       if (realign) $('expRealign').addEventListener('click', e => { e.currentTarget.blur(); realignRec(); });
+      if (vw) $('expVwin').addEventListener('click', e => {
+        const b = e.currentTarget; b.blur();
+        if (document.body.classList.contains('vwin')) _.closeVideoWindow(); else _.openVideoWindow();
+        b.textContent = vwLabel();
+      });
     } else if (st === 'pass') {
       const cur = axName(ps[pn]), prev = axName(ps[pn - 1]);
       cover(head + `<h2>次は${esc(cur)}を評価します</h2><p>${esc(prev)}の評価は終わりました。同じ動画を最初から見ながら、今度は${esc(cur)}を評価します。</p>`
