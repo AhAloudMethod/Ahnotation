@@ -71,8 +71,9 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     const wav = path.join(__dirname, 'fixtures', 'voice.wav'), mp4 = path.join(OUT, 'voice.mp4');
     // 映像の長さは音声に合わせて与える（長さの無い color と -shortest だけだと、ffmpeg 9.1 では終わらなかった）
     const wavSec = f => { const b = fs.readFileSync(f), i = b.indexOf('data'); return b.readUInt32LE(i + 4) / b.readUInt32LE(28); };
-    const ok = fs.existsSync(wav) && spawnSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=gray:s=320x180:r=15:d=${wavSec(wav).toFixed(3)}`, '-i', wav, '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', mp4], { timeout: 60000 }).status === 0;
-    if (!ok) console.log('skip  人の声の F0（tests/fixtures/voice.wav か ffmpeg がありません）');
+    const ff = fs.existsSync(wav) && spawnSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=gray:s=320x180:r=15:d=${wavSec(wav).toFixed(3)}`, '-i', wav, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', mp4], { timeout: 60000, encoding: 'utf8' });
+    const ok = ff && ff.status === 0;
+    if (!ok) console.log('skip  人の声の F0（tests/fixtures/voice.wav か ffmpeg がありません）', ff ? JSON.stringify({ status: ff.status, signal: ff.signal, error: ff.error && ff.error.code, stderr: (ff.stderr || '').slice(-300) }) : '');
     else {
       const p = await open(mp4);
       const r = await p.evaluate(() => {
