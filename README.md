@@ -169,11 +169,13 @@ npm run check      # 全 JS に node --check をかける
 ```
 
 - テストは別々のブラウザで動くので，`AH_JOBS` 本（既定 4）を同時に走らせる．再生のタイミングを見るテスト（modes，listen，review，pad，controls，frame，vosk，custom）は，ほかのテストと重なると CPU が混んで結果が揺れるので，並列の分が終わった後に 1 本ずつ走らせる．各テストの所要時間を見出しに出す．
+- 1 本の時間制限は 600 秒である．超えたら打ち切り，そこまでの出力をログに残す．環境変数 `AH_TIMEOUT`（秒，0 なら制限なし）で変えられる．
+- GitHub に push すると，GitHub Actions の Windows のマシンで全テストが走る（`.github/workflows/test.yml`）．結果は GitHub の Actions のページか `gh run watch` で見る．手動で走らせるときはテストの名前を選べる．落ちたときは `tests/out/` をアーティファクトとして残す．
 - ブラウザの既定は `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe` である．環境変数 `AH_BROWSER` で変えられる．
 - スクリーンショットと各テストの出力（`*.log`）は `tests/out/` に保存する．保存先は `AH_OUT` で変えられる．
 - テスト動画は `tests/fixtures/test.mp4`（12 秒）である．消えたら `npm run fixture` で ffmpeg から作り直す．`npm test` も，無ければ自動で作る．
 - `samimg` は，`sam/` に原典画像があることを前提にする．
-- Vosk のテスト（vosk）は，本物のモデルと合成音声を偽のマイク入力として使う．モデルは `npm run vosk-model` で `models/*.tar.gz` に作る．合成音声は `npm run voice-fixture` で `tests/fixtures/voice.wav` に作る（Windows の音声合成 Haruka を使う）．どちらかが無ければテストを飛ばす．
+- Vosk のテスト（vosk）は，本物のモデルと合成音声を偽のマイク入力として使う．モデルは `npm run vosk-model` で `models/*.tar.gz` に作る．合成音声は `npm run voice-fixture` で `tests/fixtures/voice.wav` に作る（Windows の音声合成 Haruka を使う）．同時に，それを灰色の映像に載せた `voice.mp4` も作る（f0 のテストが使う）．どちらかが無ければテストを飛ばす．
 - 書き出しのテスト（export）は，変化点・区間の値・変化の入力を直接与えて書き出し，手で計算した期待値と CSV・JSON の中身を照合する．
 - 実験フォルダの検査のテスト（expcheck）はブラウザを使わず，`npm run exp-check` を実行して出力と終了コードを確かめる．
 - 発声者の区切りのテスト（speaker）は，発声者の結果（格納の zip，圧縮し直した zip，`_session.json`）を作り，setup.json の書き出しの画面での取り込みと，評価区間の欄での読み込み・区間ごとの再生を確かめる．

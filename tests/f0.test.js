@@ -1,7 +1,6 @@
 // 動画の音声の F0：YIN の精度、動画からの計算、表示（評価グラフの3段目・今の F0）、表示のオン／オフ、書き出し
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
 const { chromium } = require('playwright-core');
 const { URL, VID, BROWSER, OUT } = require('./_env');
 const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
@@ -68,15 +67,10 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
 
   // 3. 人の声（合成音声「快度、七」「三秒、覚醒度、二」）の動画：声のあるところだけ F0 が出る
   {
-    const wav = path.join(__dirname, 'fixtures', 'voice.wav'), mp4 = path.join(OUT, 'voice.mp4');
-    // 映像だけを先に作り、wav と合わせる。color と wav を 1 回の ffmpeg でエンコードすると、CI（choco の ffmpeg 9.1）では 25 フレーム目で止まった
-    const wavSec = f => { const b = fs.readFileSync(f), i = b.indexOf('data'); return b.readUInt32LE(i + 4) / b.readUInt32LE(28); };
-    const ffmpeg = args => spawnSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-y', ...args], { timeout: 60000, encoding: 'utf8' });
-    const gray = path.join(OUT, 'voice_gray.mp4');
-    let ff = fs.existsSync(wav) && ffmpeg(['-f', 'lavfi', '-i', `color=c=gray:s=320x180:r=15:d=${wavSec(wav).toFixed(3)}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', gray]);
-    if (ff && ff.status === 0) ff = ffmpeg(['-i', gray, '-i', wav, '-c:v', 'copy', '-c:a', 'aac', mp4]);
-    const ok = ff && ff.status === 0;
-    if (!ok) console.log('skip  人の声の F0（tests/fixtures/voice.wav か ffmpeg がありません）', ff ? JSON.stringify({ status: ff.status, signal: ff.signal, error: ff.error && ff.error.code, stderr: (ff.stderr || '').slice(-600) }) : '');
+    // 動画は npm run voice-fixture で voice.wav と一緒に作ってある（テストのたびに ffmpeg で作ると、CI では 60 秒で終わらなかった）
+    const mp4 = path.join(__dirname, 'fixtures', 'voice.mp4');
+    const ok = fs.existsSync(mp4);
+    if (!ok) console.log('skip  人の声の F0（tests/fixtures/voice.mp4 がありません。npm run voice-fixture で作れます）');
     else {
       const p = await open(mp4);
       const r = await p.evaluate(() => {
