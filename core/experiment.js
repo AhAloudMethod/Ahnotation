@@ -89,6 +89,8 @@
     const prog = loadProg(X.pid), done = prog.done || {}; done[i] = { ...(done[i] || {}), ...row };
     writeProg({ ...prog, done });
   }
+  // まだ終えていない試行：始めていない・途中で抜けた・画面の中のアンケートに答える前（survey_pending。complete が立て、答えて書き出すか抜けると消す）
+  const unfinished = row => !row || !!row.partial || !!row.survey_pending;
   const loadRec = i => (loadProg(X.pid).rec || {})[i] || null;
   function saveRec(i, rec) {
     const prog = loadProg(X.pid);
@@ -132,8 +134,9 @@
       <p class="muted">実験中は ${_.mod('Ctrl')}+Shift+E で実験モードを抜けます。結果は試行ごとに 1 つの zip としてダウンロード先に書き出し、ブラウザにも残します。</p>`);
     const fill = () => {
       const pid = $('expPid').value, done = loadProgress(pid), ts = cfg.participants[pid];
-      const first = ts.findIndex((_t, k) => !done[k] || done[k].partial);
-      $('expFrom').innerHTML = ts.map((t, k) => `<option value="${k}">${esc(trialName(t, k))}${done[k] ? (done[k].partial ? '（途中）' : '（済）') : ''}</option>`).join('');
+      const first = ts.findIndex((_t, k) => unfinished(done[k]));
+      const mark = d => (!d ? '' : d.partial ? '（途中）' : d.survey_pending ? '（アンケート待ち）' : '（済）');
+      $('expFrom').innerHTML = ts.map((t, k) => `<option value="${k}">${esc(trialName(t, k))}${mark(done[k])}</option>`).join('');
       $('expFrom').value = String(first < 0 ? 0 : first);
       listZips(pid);
     };
@@ -143,7 +146,7 @@
     // 終えた試行（（済））を選んだら、やり直し方を選ばせる（取り違えの確認も兼ねる）
     $('expGo').addEventListener('click', () => {
       const pid = $('expPid').value, k = +$('expFrom').value, row = loadProgress(pid)[k];
-      if (row && !row.partial) askRedo(pid, k, row); else enter(pid, k);
+      if (unfinished(row)) enter(pid, k); else askRedo(pid, k, row);
     });
     $('expRedoBtn').addEventListener('click', () => pickRedo($('expPid').value, null));
   }
@@ -248,6 +251,7 @@
       await new Promise(r => setTimeout(r, 800));   // ダウンロードが始まるのを待ってから読み込み直す
     } else if (X.surveyPending && video.src && S.meta.video_file) {
       // 画面の中のアンケートに答える前に抜ける：評価は完了しているので、回答の無い zip を書き出しておく
+      saveProgress(X.i, { survey_pending: 0 });
       await saveZip(false);
       await new Promise(r => setTimeout(r, 800));
     } else if (video.src && S.meta.video_file) { endStroke('exp_exit'); _.autosave(); }
@@ -365,7 +369,9 @@
       S.meta.participant = X.pid; $('pid').value = X.pid;
     }
     const log = S.log, ph = phase(log);
-    const vs = (!t.record && X.cfg.videos && X.cfg.videos[t.video]) || {};
+    // アンケート待ちの試行で再開を断った（自動保存が無い）ときは、評価からやり直すので印を消す
+    if (ph === 'new' && (loadProgress(X.pid)[i] || {}).survey_pending) saveProgress(i, { survey_pending: 0 });
+    const vs =(!t.record && X.cfg.videos && X.cfg.videos[t.video]) || {};
     S.meta.ref = typeof vs.ref === 'number' ? vs.ref : null;   // 基準音声の時刻（setup.json。無ければ最初の声。core/ref.js）
     // 基準音声の動画：setup.json の refVideo。録画の試行は実験者が選んだ録画（同じ参加者の後の試行にも使う）。無ければ評価する動画の最初の声
     if (t.record) _.setRefVideo(X.refFile, 'record');
@@ -595,7 +601,7 @@
       const finish = async () => {
         saveProgress(X.i, { survey_opened: opened.size });   // 完了の後なので、操作ログではなく要約に残す
         if (opened.size < sv.length) return;
-        if (anyPage) { await saveZip(false, { extra: rows }); X.surveyPending = false; }
+        if (anyPage) { await saveZip(false, { extra: rows }); X.surveyPending = false; saveProgress(X.i, { survey_pending: 0 }); }
         $('expAfter').hidden = false;
       };
       sv.forEach((s, k) => $('expSurvey' + (k ? k + 1 : '')).addEventListener('click', async e => {
@@ -621,7 +627,7 @@
   // やり直した試行の後は、終えた試行を飛ばす（「次へ」で終えた試行を空から始めない）
   function nextTrial(i) {
     const done = loadProgress(X.pid);
-    for (let k = i + 1; k < X.trials.length; k++) if (!done[k] || done[k].partial) return k;
+    for (let k = i + 1; k < X.trials.length; k++) if (unfinished(done[k])) return k;
     return -1;
   }
   // アンケートの一覧 [{ url, label } か { form, builtin, id, label }]：試行の survey（false なら無し）、なければ全体の survey（練習の試行には使わない）。
@@ -673,10 +679,11 @@
     if (ps) S.meta.experiment.passes = passTimes(ps);
     const row = { ...summarize(), partial: 0, survey_opened: 0 };
     S.meta.experiment.task = row;
-    saveProgress(X.i, row);
     // 画面の中のアンケートがある試行は、回答を同じ zip に入れるため、ここではブラウザに残すだけにして書き出しは答えた後にする
-    // （ブラウザに残すのを待ってから出す。答え終えた後の書き出しより後に、回答の無い zip でブラウザの分を上書きしないように）
+    // （ブラウザに残すのを待ってから出す。答え終えた後の書き出しより後に、回答の無い zip でブラウザの分を上書きしないように）。
+    // 答える前に読み込み直したら、進行の survey_pending を見て自動保存からアンケートの画面に戻る（expResumable）
     const hold = surveys(X.i, X.i + 1 >= X.trials.length).some(inPage);
+    saveProgress(X.i, { ...row, survey_pending: hold ? 1 : 0 });
     if (hold) await saveZip(false, { hold });
     setState(nextTrial(X.i) >= 0 ? 'done' : 'finished');
     if (!hold) await saveZip(false);
@@ -994,10 +1001,13 @@
   $('expRefFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && X && X.state === 'align') setRef(f); });
 
   // 自動保存から再開してよいか：この実験・参加者・試行の保存データで、「開始」を押した後のもの（core/storage.js）。
+  // 完了の後は、画面の中のアンケートに答える前（survey_pending）だけ再開し、アンケートの画面に戻る。
   // やり直しの「開始」の前（前の回の task_start がログに残る）は再開せず、やり直しを当て直す
   const expResumable = s => {
     const m = s && s.meta && s.meta.experiment;
-    return !!X && !!m && m.name === X.cfg.name && m.participant === X.pid && m.trial === X.i && phase(s.log || []) === 'running';
+    if (!X || !m || m.name !== X.cfg.name || m.participant !== X.pid || m.trial !== X.i) return false;
+    const ph = phase(s.log || []);
+    return ph === 'running' || (ph === 'ended' && !!(loadProgress(X.pid)[X.i] || {}).survey_pending);
   };
   Object.assign(_, { expResumable, expOn: () => !!X, expBlocked: () => !!X && X.state !== 'running', expAligning: () => !!X && X.state === 'align', expState: () => (X ? X.state : null) });
 })();
