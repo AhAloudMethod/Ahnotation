@@ -227,3 +227,11 @@ id は `modes/` のファイル名である．一覧が古い可能性がある�
 - `動画ごとの評価区間（setup.json の videos）がありません`：`setup.json` がまだ無い．ユーザに通常の画面から書き出してもらう．
 - 誤り `video と record の両方があります`・`video（動画）か record（録画の試行）がありません`：試行に動画と録画のどちらか一方だけを書く．
 - 誤り `動画「x」の評価区間がありません`：`setup.json` の `videos` にその動画が無い．通常の画面でその動画の評価区間を合わせ，`setup.json` を書き出し直してもらう．
+
+## 終わったら
+
+手順 6 の報告の最後に，次の一歩を 2〜3 行で案内する．実験全体の流れは README の「Claude Code に頼めること（skill）」にある．
+
+- 試行の後や実験の後のアンケートを Ahnotation の画面の中で答えてもらうなら，skill `experiment-survey` でアンケートを作り，`experiment.json` につなぐ．
+- 次は台本である．役割に合わせて skill `experiment-script-speaker`・`experiment-script-analyst`・`experiment-script-designer` で書く．
+- claude.ai で使っていて案内した skill が入っていなければ，`<skill の名前>.zip` を Skill としてアップロードするよう添える．

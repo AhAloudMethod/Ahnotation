@@ -210,3 +210,11 @@ description: あアラウド法の実験の前に要る準備を，研究室の�
 - `## ` の見出しが段，`- [ ]` が項目，字下げした `- [ ]` が子タスク，`- [x]` が完了である
 - 「 ｜いつまで：」（全角の縦棒）の後ろが「いつまで」である
 - 字下げした `- 詳細：` と `- メモ：` は，直前の項目の詳細とメモである
+
+## 終わったら
+
+Todo リストか確認の結果を渡したら，最後に次の一歩を 2〜3 行で案内する．実験全体の流れは Ahnotation の README の「Claude Code に頼めること（skill）」にある．
+
+- Ahnotation で評価する実験なら，次は skill `experiment-config` で実験の設定（`experiment.json`）を作る．画面の中でアンケートに答えてもらうなら，skill `experiment-survey` も使う．
+- 台本は，役割に合わせて skill `experiment-script-speaker`・`experiment-script-analyst`・`experiment-script-designer` で書く．
+- claude.ai で使っていて案内した skill が入っていなければ，`<skill の名前>.zip` を Skill としてアップロードするよう添える．

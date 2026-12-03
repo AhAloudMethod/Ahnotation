@@ -1,6 +1,6 @@
 ---
 name: ahnotation-guide
-description: あアラウド アノテーションツール（Ahnotation）の使い方を，使う人（実験者・評価者・発声者）に説明する．「〜はどうやるの？」「このボタンは何？」「ゲームパッドで評価できる？」「CSV のこの列は何？」のような操作・機能・書き出しの質問に答えるとき，「後輩に使い方を説明する資料を作って」「評価者向けのマニュアルを作って」のように説明資料を頼まれたときに使う．experiment.json を作る作業は experiment-config，実験者が読み上げる台本は experiment-script-analyst / experiment-script-speaker / experiment-script-designer を使う．Use when explaining how to use the Ahnotation to its users, answering usage questions, or making a user-facing manual.
+description: あアラウド アノテーションツール（Ahnotation）の使い方を，使う人（実験者・評価者・発声者）に説明する．「〜はどうやるの？」「このボタンは何？」「ゲームパッドで評価できる？」「CSV のこの列は何？」のような操作・機能・書き出しの質問に答えるとき，「後輩に使い方を説明する資料を作って」「評価者向けのマニュアルを作って」のように説明資料を頼まれたとき，「どの skill を使えばいい？」「次は何をすればいい？」「Ahnotation の skill で何ができる？」のように実験の流れと skill の選び方を聞かれたときに使う．experiment.json を作る作業は experiment-config，実験者が読み上げる台本は experiment-script-analyst / experiment-script-speaker / experiment-script-designer を使う．Use when explaining how to use the Ahnotation to its users, answering usage questions, or making a user-facing manual.
 ---
 
 # アノテーションツールの使い方を説明する
@@ -71,6 +71,16 @@ README と `index.html` に書かれていないことは，手順 4 の欄に�
 - 末尾に「詳しくは評価ツールの使い方（`evaluator-manual.html`）」と書く．
 
 作業中に見つけた README と実物の食い違い（版の番号，無いファイルなど）は資料に書かず，渡すときのメッセージでユーザに伝える．
+
+## 5. どの skill を使うかを聞かれたとき
+
+`README.md` の「Claude Code に頼めること（skill）」の節を読み，その流れの図と表で答える．skill の一覧と順番はこの節だけが決める．ここに写さない．
+
+1. 相手が今どの段階にいるか（準備・設定・台本・実験と回収・分析）を，質問から決める．決まらなければ，流れの図を見せて聞く．
+2. 次に使う skill を 1〜2 個挙げ，頼み方の例を表から添える．skill の無い段階（回収・表へのまとめ）は，実験フォルダの `ツール/` の bat の名前で答える．
+3. claude.ai で使っているときは，その skill の zip（`<skill の名前>.zip`）がまだ入っていなければ入れるよう添える．
+
+「何ができる？」と全体を聞かれたら，流れの図をそのまま見せ，段階ごとに 1 行で説明する．
 
 ## 文体
 

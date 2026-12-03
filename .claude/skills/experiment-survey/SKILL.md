@@ -79,3 +79,12 @@ SUS は `target` に評価の対象の呼び方を書く（`{ "builtin": "sus", 
 ## 書かないこと
 
 この skill は配布する．定義や報告の例に，手元の PC のパス，実験フォルダの名前，個人の Google フォームの URL を書かない．例は `<実験フォルダ>` のような置き場所にする．
+
+## 終わったら
+
+手順 6 の報告の最後に，次の一歩を 2〜3 行で案内する．実験全体の流れは README の「Claude Code に頼めること（skill）」にある．
+
+- `experiment.json` の参加者や試行の順がまだなら，skill `experiment-config` で作る．
+- 次は台本である．役割に合わせて skill `experiment-script-speaker`・`experiment-script-analyst`・`experiment-script-designer` で書く．台本には，アンケートに答えてもらう場面を入れる．
+- 実験の後，回答は `ツール/5_アンケートを分析する.bat` で条件ごとに比べられる．
+- claude.ai で使っていて案内した skill が入っていなければ，`<skill の名前>.zip` を Skill としてアップロードするよう添える．
