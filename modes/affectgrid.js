@@ -17,10 +17,10 @@
       readout = h('div', { class: 'nowRow agNow' }, '');
       c.parentNode.appendChild(readout);
       const o = h('div', { class: 'opts' }); toggle(o, 'autoNext', '入力後に次の区間へ'); toggle(o, 'prev', '直前の区間のマスを出す'); toggle(o, 'novoice', '発声なしのボタンを出す'); c.parentNode.appendChild(o);
-      // 発声なしのボタン（グリッドの上）。0 にしたら、マスを押したときと同じく「入力後に次の区間へ」に従う。
-      // 対象の区間はグリッドの下の区間の値の欄に出ているので、ボタンの欄の「対象：」は出さない（グリッドを下げすぎない）
+      // 発声なしのボタン（グリッドの上）。入れ先はマスを押したときと同じ（inputSec：評価区間の外なら入れない）で、0 にしたら「入力後に次の区間へ」に従う。
+      // 対象の区間はグリッドの下の区間の値の欄（curSec）に出ているので、ボタンの欄の「対象：」は出さない（グリッドを下げすぎない）
       nvWrap = h('div'); panel.insertBefore(nvWrap, box);
-      nvSync = nvBox(nvWrap, ['v', 'a'], (s, on) => { if (on) autoNext(s); });
+      nvSync = nvBox(nvWrap, ['v', 'a'], (s, on) => { if (on) autoNext(s); }, { input: AH.inputSec, show: AH.curSec });
       nvWrap.querySelector('.curveTgt').hidden = true;
       strip = secStrip(under); lock = lockNote(c.parentNode);
       c.addEventListener('pointerdown', e => {

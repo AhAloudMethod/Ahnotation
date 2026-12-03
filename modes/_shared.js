@@ -561,15 +561,16 @@
     panel.appendChild(box);
   }
   // 発声なしのボタン（Excel で「1秒固定」のとき。区間が細かく 0 を打つ列が多いため。Affect Grid ではマスに 0 が無いため）。トグル：対象の区間（cellSec）の軸をすべて 0 にする／もう 0 なら空欄に戻す。
-  // 区間内で変化がオンのときは curveBox（modes/custom.js）に同じボタンがあるので出さない。onSet(s, on)：押した後に呼ぶ（on：0 にしたか）
-  function nvBox(panel, axes = ['v', 'a'], onSet = null) {
+  // 区間内で変化がオンのときは curveBox（modes/custom.js）に同じボタンがあるので出さない。onSet(s, on)：押した後に呼ぶ（on：0 にしたか）。
+  // at：区間の決め方 { input: 押したときの入れ先（null なら入れない）, show: 見た目の対象 }。既定はどちらも cellSec（Excel のセル）
+  function nvBox(panel, axes = ['v', 'a'], onSet = null, at = { input: cellSec, show: cellSec }) {
     const box = h('div', { class: 'planeBox nvBox' });
     const tgtL = h('div', { class: 'curveTgt' });
     const isZero = s => axes.every(ax => S.data.cells[ax][s] === 0);
     const b = h('button', { type: 'button', class: 'novoice', title: '対象の区間を 0（発声なし）にする。もう一度押すと空欄に戻す',
       onclick: e => {
         e.currentTarget.blur(); if (AH._.reviewing()) return;
-        const s = cellSec(); if (s < 0 || s >= AH.nSec()) return;
+        const s = at.input(); if (s == null || s < 0 || s >= AH.nSec()) return;
         const on = !isZero(s);
         AH.setCells(s, Object.fromEntries(axes.map(ax => [ax, on ? 0 : null])), 'novoice');
         sync();
@@ -577,7 +578,7 @@
       } }, '発声なし');
     box.appendChild(tgtL); box.appendChild(b); panel.appendChild(box);
     const sync = () => {
-      const s = cellSec(), ok = s >= 0 && s < AH.nSec();
+      const s = at.show(), ok = s >= 0 && s < AH.nSec();
       const tx = ok ? '対象：' + AH.secLabel(s) : '';
       if (tgtL.textContent !== tx) tgtL.textContent = tx;
       b.classList.toggle('on', ok && isZero(s));

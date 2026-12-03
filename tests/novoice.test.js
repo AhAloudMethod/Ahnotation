@@ -129,9 +129,10 @@ const run = dir => { const r = spawnSync(process.execPath, [TOOL, dir], { encodi
     await seek(q, 1.3);
     const b0 = await nb();
     check('affectgrid：options に書かなくても「発声なし」のボタンが出る', b0.shown && !b0.dis && !b0.on, JSON.stringify(b0));
+    await q.evaluate(() => AH.ui.setCellSec(6));   // 別の方式（Excel のセル）で選んだ区間が残っていても使わない
     await q.click('.nvBox button.novoice'); await q.waitForTimeout(300);
-    const b1 = await nb();
-    check('affectgrid：押すと区間 1 が両軸 0 になり、固定の区間 2・3 を飛ばして区間 4 へ進む', same(b1.c1, [0, 0]) && b1.sec === 4, JSON.stringify(b1));
+    const b1 = await nb(), c6 = await q.evaluate(() => [AH.S.data.cells.v[6] ?? null, AH.S.data.cells.a[6] ?? null]);
+    check('affectgrid：押すと（前に選んだセルの区間ではなく）今の区間 1 が両軸 0 になり、固定の区間 2・3 を飛ばして区間 4 へ進む', same(b1.c1, [0, 0]) && b1.sec === 4 && same(c6, [null, null]), JSON.stringify({ b1, c6 }));
     await seek(q, 1.3);
     const b2 = await nb();
     check('affectgrid：0 の区間は読み出しに「発声なし」と出し、ボタンが押された見た目になる', /発声なし/.test(b2.now) && b2.on, JSON.stringify(b2));
@@ -142,6 +143,10 @@ const run = dir => { const r = spawnSync(process.execPath, [TOOL, dir], { encodi
     check('affectgrid：Ctrl+Z で 0 に戻る', same((await nb()).c1, [0, 0]), JSON.stringify(await nb()));
     await seek(q, 2.3);
     check('affectgrid：事前に印が付いた区間ではボタンを押せない', (await nb()).dis, JSON.stringify(await nb()));
+    await seek(q, 11);   // 評価区間（0〜10 秒）の外：グリッドを押したときと同じく何も入れない
+    await q.click('.nvBox button.novoice'); await q.waitForTimeout(300);
+    const c9 = await q.evaluate(() => [AH.S.data.cells.v[9] ?? null, AH.S.data.cells.a[9] ?? null]);
+    check('affectgrid：評価区間の外で押しても、端の区間に 0 を入れない', same(c9, [null, null]), JSON.stringify(c9));
     await q.close();
     const q2 = await openExp('affectgrid', { novoice: false });
     const hid = await q2.evaluate(() => { const b = document.querySelector('.nvBox button.novoice'); return !b || b.getBoundingClientRect().width === 0; });
