@@ -10,15 +10,18 @@
     options: { autoNext: false, prev: true, flash: true, novoice: true },
     help: '<p>今の区間について、グリッドのマスを1つクリックします。横の数字が快度、縦の数字が覚醒度です。声のない区間は「発声なし」を押すと 0 になります（もう一度押すと空欄に戻ります）。帯のマスを押すとその秒へ移動します。</p>',
     mount({ panel, under }) {
-      ({ c } = planeCanvas(panel, 'Affect Grid'));
+      const { box } = planeCanvas(panel, 'Affect Grid');
+      c = box.firstChild;
       fx = gridFx(c, () => PAD);
       // 今の区間に入っている値（入れたことが分かるように）
       readout = h('div', { class: 'nowRow agNow' }, '');
       c.parentNode.appendChild(readout);
       const o = h('div', { class: 'opts' }); toggle(o, 'autoNext', '入力後に次の区間へ'); toggle(o, 'prev', '直前の区間のマスを出す'); toggle(o, 'novoice', '発声なしのボタンを出す'); c.parentNode.appendChild(o);
-      // 発声なしのボタン。0 にしたら、マスを押したときと同じく「入力後に次の区間へ」に従う
-      nvWrap = h('div'); panel.appendChild(nvWrap);
+      // 発声なしのボタン（グリッドの上）。0 にしたら、マスを押したときと同じく「入力後に次の区間へ」に従う。
+      // 対象の区間はグリッドの下の区間の値の欄に出ているので、ボタンの欄の「対象：」は出さない（グリッドを下げすぎない）
+      nvWrap = h('div'); panel.insertBefore(nvWrap, box);
       nvSync = nvBox(nvWrap, ['v', 'a'], (s, on) => { if (on) autoNext(s); });
+      nvWrap.querySelector('.curveTgt').hidden = true;
       strip = secStrip(under); lock = lockNote(c.parentNode);
       c.addEventListener('pointerdown', e => {
         const ij = fx.cellAt(e); if (!ij) return;
