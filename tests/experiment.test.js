@@ -71,6 +71,12 @@ const REC = makeFolder('exp_rec', {
   },
 }, []);
 const TAKES = makeFolder('exp_takes', {}, ['take.mp4', 'other.mp4']);
+// 再生できない動画（中身が動画でない）を置いた実験フォルダ
+const BROKEN = makeFolder('exp_broken', {
+  'experiment.json': { name: 'broken', participants: { P01: [{ mode: 'excel', video: 'a.mp4' }] } },
+  'setup.json': { videos: { 'a.mp4': { start: 0, end: 4, bin: 1 } } },
+}, []);
+fs.writeFileSync(path.join(BROKEN, 'a.mp4'), Buffer.alloc(4096, 7));
 const BAD = makeFolder('exp_bad', {
   'experiment.json': {
     name: 'bad',
@@ -509,6 +515,16 @@ const BAD = makeFolder('exp_bad', {
   const em = await p.$eval('#expCard', c => c.textContent);
   check('評価区間の終了が動画より長ければ、誤りを出して試行を始めない', em.includes('c.mp4') && em.includes('動画の長さ') && !(await vis('#expStart')), em);
 
+  await exitExp();
+  await p.waitForTimeout(500);
+
+  // ---- 再生できない動画：「読み込んでいます…」のまま止めず、誤りを出す
+  await p.setInputFiles('#expDir', BROKEN);
+  await p.waitForSelector('#expGo');
+  await p.click('#expGo');
+  await p.waitForFunction(() => AH._.expState() === 'error', null, { timeout: 10000 }).catch(() => {});
+  const bm = await p.$eval('#expCard', c => c.textContent);
+  check('再生できない動画は、読み込み中のまま止めずに誤りを出す', (await state()) === 'error' && bm.includes('a.mp4') && bm.includes('開けません') && !bm.includes('setup.json'), bm);
   await exitExp();
   await p.waitForTimeout(500);
 

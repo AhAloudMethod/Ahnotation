@@ -21,8 +21,9 @@
     openVideoFile(f);
     e.target.value = '';
   });
-  // 動画のファイルを開く。onReady は読み込み（復元・評価区間の設定）を終えた後に呼ぶ（実験モードが使う）
-  function openVideoFile(f, onReady) {
+  // 動画のファイルを開く。onReady は読み込み（復元・評価区間の設定）を終えた後に呼ぶ（実験モードが使う）。
+  // 開けない（形式に対応していない・壊れている）ときは onError(msg) を呼ぶ。無ければ知らせを出す
+  function openVideoFile(f, onReady, onError) {
     setArmed(false); pen.down = false;   // 練習中の記録オンも解除
     if (video.src) { endStroke('reload'); _.autosave(); URL.revokeObjectURL(video.src); }
     video.src = URL.createObjectURL(f);
@@ -31,7 +32,15 @@
     video.hidden = false; $('empty').hidden = true;
     S.meta.video_file = f.name; S.meta.participant = $('pid').value.trim();
     if (_.loadF0) _.loadF0(f);   // 動画の音声の F0 を計算しておく（表示しないときも。設定でいつでも出せるように）
-    video.addEventListener('loadedmetadata', () => {
+    const fail = () => {
+      video.removeEventListener('loadedmetadata', ready);
+      const msg = `動画「${f.name}」を開けません（形式に対応していないか、ファイルが壊れています）`;
+      addLog('video_error', { detail: `${f.name} code=${video.error ? video.error.code : ''}` });
+      $('status').textContent = msg;
+      if (onError) onError(msg); else alert(msg);
+    };
+    const ready = () => {
+      video.removeEventListener('error', fail);
       S.meta.duration = video.duration;
       _.tlViewReset();   // 評価グラフのズームを動画全体に戻す（core/timeline.js）
       S.meta.range = null; S.meta.ref = null;   // 基準音声の時刻は実験モードで setup.json から当てる（core/ref.js）
@@ -47,7 +56,9 @@
       video.playbackRate = +$('rate').value;
       selectMode(S.meta.mode, true); syncRangeUI(); refresh();
       if (onReady) onReady();
-    }, { once: true });
+    };
+    video.addEventListener('loadedmetadata', ready, { once: true });
+    video.addEventListener('error', fail, { once: true });
   }
   video.addEventListener('play', () => { pen.clickEdit = false; addLog('play'); refresh(); });
   video.addEventListener('pause', () => { endStroke('pause'); addLog('pause'); refresh(); });

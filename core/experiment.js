@@ -343,7 +343,7 @@
     if (t.record) { setState('pick'); return; }
     if (trialKey(t, i)) S.meta.save_key = trialKey(t, i);
     setState('loading');
-    _.openVideoFile(X.get(t.video), () => loaded(i));
+    _.openVideoFile(X.get(t.video), () => loaded(i), msg => setState('error', msg, `動画を再生できる形式（H.264 の mp4 など）にして置き直してから、${_.mod('Ctrl')}+Shift+E で抜けて実験フォルダを開き直してください。`));
   }
   // 試行の進み：操作ログの最後の task_start・task_end・exp_redo で決める（やり直した試行は、前の回の task_start・task_end がログに残る）。
   // new（まだ始めていない）・redo（やり直しの開始の前）・running（開始の後）・ended（完了の後）
@@ -433,7 +433,7 @@
     X.file = f;
     S.meta.save_key = trialKey(X.trials[X.i], X.i);   // core/storage.js の自動保存のキー
     setState('loading');
-    _.openVideoFile(f, () => loaded(X.i));
+    _.openVideoFile(f, () => loaded(X.i), msg => { alert(`${msg}。別の録画を選んでください`); setState('pick'); });
   }
   // 区間合わせ：合わせている区間を評価グラフに 1 区間として出し、実験者用の帯を作り直す
   function showAlign(msg) {
@@ -539,7 +539,8 @@
     const t = X.trials[X.i], ps = passList(), pass = ps ? `　${axName(ps[Math.min(passAt(S.log).n, ps.length - 1)])}（${Math.min(passAt(S.log).n, ps.length - 1) + 1} / ${ps.length}）` : '';
     return `${X.i + 1} / ${X.trials.length}${t.practice ? '　練習' : ''}${cond(t) ? '　' + cond(t) : ''}${pass}`;
   };
-  function setState(st, msg) {
+  // msg・fix：error のときの誤りと直し方（fix が無ければ setup.json を直す案内）
+  function setState(st, msg, fix) {
     X.state = st;
     document.body.classList.toggle('expWait', st !== 'running');
     document.body.classList.toggle('expAligning', st === 'align');
@@ -551,7 +552,7 @@
     $('expTimer').hidden = st !== 'running'; tickTimer();
     const head = `<p class="expProg">${esc(progText())}</p>`;
     if (st === 'loading') cover(head + '<p>読み込んでいます…</p>');
-    else if (st === 'error') cover(head + `<h2>この試行を始められません</h2>${errList([`${vidName(X.trials[X.i])}：${msg}`])}<p>実験者の方へ：setup.json（動画ごとの評価区間）を直してから、${_.mod('Ctrl')}+Shift+E で抜けて実験フォルダを開き直してください。</p>`);
+    else if (st === 'error') cover(head + `<h2>この試行を始められません</h2>${errList([`${vidName(X.trials[X.i])}：${msg}`])}<p>実験者の方へ：${fix ? esc(fix) : `setup.json（動画ごとの評価区間）を直してから、${_.mod('Ctrl')}+Shift+E で抜けて実験フォルダを開き直してください。`}</p>`);
     else if (st === 'pick') {
       const prev = loadRec(X.i), pref = loadProg(X.pid).refVideo;
       cover(head + '<h2>録画を選ぶ（実験者の方へ）</h2>'
