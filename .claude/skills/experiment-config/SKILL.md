@@ -138,7 +138,7 @@ id は `modes/` のファイル名である．一覧が古い可能性がある�
 | `carma` | CARMA（1 次元スライダー） | 連続・1 軸 | `passes`（`["v", "a"]` で 1 試行の中で 2 軸を順に），`axis`（`"v"` か `"a"`．1 軸だけ評価するとき） |
 | `ranktrace` | RankTrace（上下限なし） | 連続・1 軸 | `passes`，`axis`（CARMA と同じ） |
 | `excel` | Excel | 区間ごと | `cuts`（`"fixed"`＝事前設定の区切り（既定），`"sec1"`＝1秒固定，`"self"`＝参加者が区切る） |
-| `affectgrid` | Affect Grid（9×9） | 区間ごと | `autoNext`（false） |
+| `affectgrid` | Affect Grid（9×9） | 区間ごと | `autoNext`（false），`prev`（true），`flash`（true），`novoice`（true．「発声なし」のボタンで声のない区間を 0 にする） |
 | `sam` | SAM（9 段階の絵） | 区間ごと | `autoNext`（false） |
 | `panas` | PANAS（日本語版 16 項目・6 件法．軸は常に PANA） | 区間ごと | `autoNext`（false．全項目に答えたら次の区間へ），`to9`（false．true で合計を 1〜9 にして区間の値に入れる．false では区間の値を入れずに評価グラフと区間の帯へ合計 8〜48 を出す） |
 | `affectrank` | AffectRank（変化時に 8 方向） | 相対の変化 | ― |

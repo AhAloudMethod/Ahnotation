@@ -336,8 +336,9 @@
     g.save(); g.translate(R + 12, M); g.rotate(Math.PI / 2); g.fillText(va ? '快' : V.hi, 0, 0); g.restore();
     g.textAlign = 'left';
   }
-  // Affect Grid の今の区間の値の表示（s：区間の番号）
-  const agReadout = (s, cv, ca) => (cv != null && ca != null
+  // Affect Grid の今の区間の値の表示（s：区間の番号）。両軸 0 は発声なし
+  const agReadout = (s, cv, ca) => (cv === 0 && ca === 0 ? `${AH.secLabel(s)} の区間　<b>発声なし</b>`
+    : cv != null && ca != null
     ? `${AH.secLabel(s)} の区間　<span class="v">快度 <b>${cv}</b></span><span class="a">覚醒度 <b>${ca}</b></span>`
     : `${s >= 0 && s < AH.nSec() ? AH.secLabel(s) + ' の区間　' : ''}<span class="agEmpty">未入力</span>`);
 
@@ -556,9 +557,9 @@
     btn('近くの区切りを消す', () => AH._.delCut(video.currentTime || 0));
     panel.appendChild(box);
   }
-  // 発声なしのボタン（Excel で「1秒固定」のとき。区間が細かく 0 を打つ列が多いため）。トグル：対象の区間（cellSec）の軸をすべて 0 にする／もう 0 なら空欄に戻す。
-  // 区間内で変化がオンのときは curveBox（modes/custom.js）に同じボタンがあるので出さない
-  function nvBox(panel, axes = ['v', 'a']) {
+  // 発声なしのボタン（Excel で「1秒固定」のとき。区間が細かく 0 を打つ列が多いため。Affect Grid ではマスに 0 が無いため）。トグル：対象の区間（cellSec）の軸をすべて 0 にする／もう 0 なら空欄に戻す。
+  // 区間内で変化がオンのときは curveBox（modes/custom.js）に同じボタンがあるので出さない。onSet(s, on)：押した後に呼ぶ（on：0 にしたか）
+  function nvBox(panel, axes = ['v', 'a'], onSet = null) {
     const box = h('div', { class: 'planeBox nvBox' });
     const tgtL = h('div', { class: 'curveTgt' });
     const isZero = s => axes.every(ax => S.data.cells[ax][s] === 0);
@@ -566,8 +567,10 @@
       onclick: e => {
         e.currentTarget.blur(); if (AH._.reviewing()) return;
         const s = cellSec(); if (s < 0 || s >= AH.nSec()) return;
-        AH.setCells(s, Object.fromEntries(axes.map(ax => [ax, isZero(s) ? null : 0])), 'novoice');
+        const on = !isZero(s);
+        AH.setCells(s, Object.fromEntries(axes.map(ax => [ax, on ? 0 : null])), 'novoice');
         sync();
+        if (onSet) onSet(s, on);
       } }, '発声なし');
     box.appendChild(tgtL); box.appendChild(b); panel.appendChild(box);
     const sync = () => {

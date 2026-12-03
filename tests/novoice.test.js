@@ -122,6 +122,32 @@ const run = dir => { const r = spawnSync(process.execPath, [TOOL, dir], { encodi
     check(`${mode}：区間 1 に入力すると、事前に印が付いた区間 2・3 を飛ばして区間 4 へ進む`, s2.cell[0] > 0 && s2.cell[1] > 0 && s2.sec === 4, JSON.stringify(s2));
     await q.close();
   }
+  // Affect Grid の「発声なし」のボタン：既定で出る。押すと両軸 0（読み出しは「発声なし」）、「入力後に次の区間へ」なら固定の区間を飛ばして進む。もう一度押すと空欄。固定の区間では押せない
+  {
+    const q = await openExp('affectgrid', { prev: false, autoNext: true });
+    const nb = () => q.evaluate(() => { const b = document.querySelector('.nvBox button.novoice'), r = b && b.getBoundingClientRect(); return { shown: !!b && r.width > 0, dis: !!b && b.disabled, on: !!b && b.classList.contains('on'), sec: AH.curSec(), now: document.querySelector('.agNow').textContent, c1: [AH.S.data.cells.v[1] ?? null, AH.S.data.cells.a[1] ?? null] }; });
+    await seek(q, 1.3);
+    const b0 = await nb();
+    check('affectgrid：options に書かなくても「発声なし」のボタンが出る', b0.shown && !b0.dis && !b0.on, JSON.stringify(b0));
+    await q.click('.nvBox button.novoice'); await q.waitForTimeout(300);
+    const b1 = await nb();
+    check('affectgrid：押すと区間 1 が両軸 0 になり、固定の区間 2・3 を飛ばして区間 4 へ進む', same(b1.c1, [0, 0]) && b1.sec === 4, JSON.stringify(b1));
+    await seek(q, 1.3);
+    const b2 = await nb();
+    check('affectgrid：0 の区間は読み出しに「発声なし」と出し、ボタンが押された見た目になる', /発声なし/.test(b2.now) && b2.on, JSON.stringify(b2));
+    await q.click('.nvBox button.novoice'); await q.waitForTimeout(300);
+    const b3 = await nb();
+    check('affectgrid：もう一度押すと空欄に戻り、次の区間へは進まない', same(b3.c1, [null, null]) && b3.sec === 1, JSON.stringify(b3));
+    await q.evaluate(() => AH._.undo()); await q.waitForTimeout(150);
+    check('affectgrid：Ctrl+Z で 0 に戻る', same((await nb()).c1, [0, 0]), JSON.stringify(await nb()));
+    await seek(q, 2.3);
+    check('affectgrid：事前に印が付いた区間ではボタンを押せない', (await nb()).dis, JSON.stringify(await nb()));
+    await q.close();
+    const q2 = await openExp('affectgrid', { novoice: false });
+    const hid = await q2.evaluate(() => { const b = document.querySelector('.nvBox button.novoice'); return !b || b.getBoundingClientRect().width === 0; });
+    check('affectgrid：options の novoice が false ならボタンを出さない', hid);
+    await q2.close();
+  }
   {
     const q = await openExp('excel');
     const e1 = await q.evaluate(() => { const i = document.querySelector('input[data-ax=v][data-s="2"]'), j = document.querySelector('input[data-ax=v][data-s="1"]'); return { ro: i.readOnly, cls: i.classList.contains('nvLock'), val: i.value, other: j.readOnly }; });

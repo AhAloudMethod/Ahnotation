@@ -1,20 +1,24 @@
 // ---- Affect Grid（9×9） ----
 (() => {
   const { S } = AH;
-  const { h, toggle, planeCanvas, secStrip, setBoth, autoNext, lockNote, gridFx, GRID_PAD: PAD, drawAffectGrid, agReadout } = AH.ui;
-  let c, g, strip, lock, readout, fx;
+  const { h, toggle, planeCanvas, secStrip, setBoth, autoNext, lockNote, gridFx, GRID_PAD: PAD, drawAffectGrid, agReadout, nvBox } = AH.ui;
+  let c, g, strip, lock, readout, fx, nvWrap, nvSync;
   AH.register({
     vaOnly: true,   // 絵・感情語が VA 前提なので、評価の軸の組にかかわらず VA（core/axes.js）
     id: 'affectgrid', group: '離散', label: 'Affect Grid（9×9・クリック）', model: 'table', side: 'wide', init: { v: 5, a: 5 },
-    options: { autoNext: false, prev: true, flash: true },   // prev：直前の区間のマスを薄く出す。flash：押したマスを一瞬光らせる（modes/_shared.js の gridFx）
-    help: '<p>今の区間について、グリッドのマスを1つクリックします。横の数字が快度、縦の数字が覚醒度です。帯のマスを押すとその秒へ移動します。</p>',
+    // prev：直前の区間のマスを薄く出す。flash：押したマスを一瞬光らせる（modes/_shared.js の gridFx）。novoice：発声なしのボタンを出す（マスに 0 が無いため）
+    options: { autoNext: false, prev: true, flash: true, novoice: true },
+    help: '<p>今の区間について、グリッドのマスを1つクリックします。横の数字が快度、縦の数字が覚醒度です。声のない区間は「発声なし」を押すと 0 になります（もう一度押すと空欄に戻ります）。帯のマスを押すとその秒へ移動します。</p>',
     mount({ panel, under }) {
       ({ c } = planeCanvas(panel, 'Affect Grid'));
       fx = gridFx(c, () => PAD);
       // 今の区間に入っている値（入れたことが分かるように）
       readout = h('div', { class: 'nowRow agNow' }, '');
       c.parentNode.appendChild(readout);
-      const o = h('div', { class: 'opts' }); toggle(o, 'autoNext', '入力後に次の区間へ'); toggle(o, 'prev', '直前の区間のマスを出す'); c.parentNode.appendChild(o);
+      const o = h('div', { class: 'opts' }); toggle(o, 'autoNext', '入力後に次の区間へ'); toggle(o, 'prev', '直前の区間のマスを出す'); toggle(o, 'novoice', '発声なしのボタンを出す'); c.parentNode.appendChild(o);
+      // 発声なしのボタン。0 にしたら、マスを押したときと同じく「入力後に次の区間へ」に従う
+      nvWrap = h('div'); panel.appendChild(nvWrap);
+      nvSync = nvBox(nvWrap, ['v', 'a'], (s, on) => { if (on) autoNext(s); });
       strip = secStrip(under); lock = lockNote(c.parentNode);
       c.addEventListener('pointerdown', e => {
         const ij = fx.cellAt(e); if (!ij) return;
@@ -27,6 +31,7 @@
     resize() { g = AH.fitCanvas(c); },
     update() {
       if (lock) lock();
+      if (nvWrap) { nvWrap.hidden = !AH.ui.opts().novoice; nvSync(); }
       if (!g) return;
       const s = AH.curSec(), pr = AH.ui.opts().prev, cv = S.data.cells.v[s], ca = S.data.cells.a[s];
       drawAffectGrid(g, c.clientWidth, PAD, cv, ca, pr ? S.data.cells.v[s - 1] : null, pr ? S.data.cells.a[s - 1] : null, fx);
