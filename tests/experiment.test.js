@@ -320,6 +320,35 @@ const BAD = makeFolder('exp_bad', {
   check('「ブラウザから消す」で zip・進行・自動保存を消す', (await p.$$eval('#expZips li', ls => ls.length)) === 0 && cleared.prog === null && cleared.auto === null, JSON.stringify(cleared));
   await p.click('#expCancel');
 
+  // ---- 途中で抜けた試行を再開して完了する：書き出す zip は途中で抜けたもの（partial）にしない
+  await p.setInputFiles('#expDir', GOOD);
+  await p.waitForSelector('#expGo');
+  await p.selectOption('#expPid', 'P02');
+  await p.click('#expGo');
+  await p.waitForFunction(() => AH._.expState() === 'ready');
+  await p.click('#expStart');
+  await p.keyboard.press('Space'); await p.waitForTimeout(300); await p.keyboard.press('Space');
+  await exitExp();
+  await p.waitForTimeout(1500);
+  await p.setInputFiles('#expDir', GOOD);
+  await p.waitForSelector('#expGo');
+  await p.selectOption('#expPid', 'P02');
+  await p.click('#expGo');
+  await p.waitForFunction(() => AH._.expState() === 'running');
+  await p.click('#expDoneBtn');
+  const zc = await zip('P02_t01_a_sam.zip');
+  const cj = zc['P02_t01_a_sam_session.json'] ? JSON.parse(zc['P02_t01_a_sam_session.json']) : null;
+  check('途中で抜けた試行を再開して完了すると、zip の partial を消す', !!cj && !cj.meta.experiment.partial && cj.meta.experiment.task.partial === 0 && !!cj.meta.experiment.end_iso,
+    JSON.stringify(cj && cj.meta.experiment));
+  await exitExp();
+  await p.waitForTimeout(1000);
+  await p.setInputFiles('#expDir', GOOD);
+  await p.waitForSelector('#expGo');
+  await p.selectOption('#expPid', 'P02');
+  await p.waitForSelector('#expZips li');
+  await p.click('#expZipDel'); await p.waitForTimeout(500);
+  await p.click('#expCancel');
+
   // ---- 通常の画面で残った保存データ（同じ参加者 ID・方式・動画）と、開始を押す前の保存データは、再開を尋ねずに新しく始める
   await p.evaluate(() => {
     localStorage.setItem('ahann4:sam:P02:a.mp4', JSON.stringify({ meta: { mode: 'sam', participant: 'P02', video_file: 'a.mp4' }, data: { cells: { v: [3], a: [3] } }, log: [{ type: 'session_start', wall_ms: 0 }] }));

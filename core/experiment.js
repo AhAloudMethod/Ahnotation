@@ -668,6 +668,7 @@
     endStroke(next ? 'pass_end' : 'task_end'); setArmed(false); pen.down = false;
     if (next) { nextPass(ps, pn); return; }
     S.meta.experiment.end_iso = new Date().toISOString();
+    delete S.meta.experiment.partial;   // 途中で抜けて（exit）再開した試行も、完了すれば途中のものではない
     addLog('task_end', { value: X.i + 1 });
     if (ps) S.meta.experiment.passes = passTimes(ps);
     const row = { ...summarize(), partial: 0, survey_opened: 0 };
