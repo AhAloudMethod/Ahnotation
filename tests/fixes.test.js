@@ -195,6 +195,24 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.evaluate(() => localStorage.clear()); await p.close();
   }
 
+  // 止めている間（hold の方式）：今の値と同じ位置を押してからドラッグで変えた編集も、Ctrl+Z で 1 回分として戻せる
+  {
+    const p = await open('feeltrace');
+    await p.evaluate(() => AH.seekTo(3)); await p.waitForTimeout(150);
+    const r = await p.evaluate(() => {
+      const _ = AH._, pts = () => JSON.stringify(AH.S.data.points);
+      _.penDown({ v: 0.5, a: 0.5 }); _.penUp();   // 1 回目：値を置く
+      const set = pts(), n1 = AH.S.undo.length;
+      _.penDown({ v: 0.5, a: 0.5 });              // 2 回目：同じ値の位置を押す（何も変わらない）
+      _.penMove({ v: -0.5, a: -0.5 }); _.penUp(); // ドラッグで変える
+      const moved = pts(), n2 = AH.S.undo.length;
+      _.undo();
+      return { changed: moved !== set, pushed: n2 - n1, back: pts() === set };
+    });
+    check('止めている間に同じ値の位置を押してドラッグで変えると、取り消しの履歴を 1 つ積み、Ctrl+Z で押す前に戻る', r.changed && r.pushed === 1 && r.back, JSON.stringify(r));
+    await p.evaluate(() => localStorage.clear()); await p.close();
+  }
+
   console.log('ERRORS:', errs.length ? errs.join(' | ') : 'none');
   await browser.close();
 })();

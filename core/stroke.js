@@ -74,11 +74,12 @@
     if (_.reviewing()) return;
     // 聴いてから入力で止まっている間・記録している間は、クリックで点を置かずにペンだけ動かす（書き込みは記録の仕組みで行う）
     if (_.listenLive && _.listenLive()) { Object.assign(pen, vals, { down: true, clickEdit: false, listenSet: true }); _.refresh(); return; }
-    Object.assign(pen, vals, { down: true, clickEdit: video.paused });
+    Object.assign(pen, vals, { down: true, clickEdit: video.paused, clickBefore: null });
     if (video.paused && writeMode() === 'hold') {
       const before = snapshot(); let ch = false;
       for (const ax of _.M.writeAxes()) ch = placePoint(ax, vt(), r2(pen[ax])) || ch;
       if (ch) { pushUndo(before); addLog('click', { value: `${r2(pen.v)}/${r2(pen.a)}` }); }
+      else pen.clickBefore = before;   // 押しても変わらなかった：続くドラッグで初めて変えたときに、押す前の状態を取り消しの履歴に積む
     }
     _.refresh();
   }
@@ -86,7 +87,11 @@
     if (!pen.down) return;
     Object.assign(pen, vals);
     if (_.stroke) strokeSample();
-    else if (video.paused && pen.clickEdit && writeMode() === 'hold') for (const ax of _.M.writeAxes()) placePoint(ax, vt(), r2(pen[ax]));
+    else if (video.paused && pen.clickEdit && writeMode() === 'hold') {
+      let ch = false;
+      for (const ax of _.M.writeAxes()) ch = placePoint(ax, vt(), r2(pen[ax])) || ch;
+      if (ch && pen.clickBefore) { pushUndo(pen.clickBefore); pen.clickBefore = null; }
+    }
     _.refresh();
   }
   function penUp() {
