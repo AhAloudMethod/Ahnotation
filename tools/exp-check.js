@@ -3,7 +3,7 @@
 // 参加者ごとの順と、動画ごとの評価区間、誤り・警告を出す。誤りがあれば終了コード 1
 const fs = require('fs');
 const path = require('path');
-const { check, merge, rangeFor, conditionFor, formPaths, lintForm } = require('../core/exp-check');
+const { check, normPaths, merge, rangeFor, conditionFor, formPaths, lintForm } = require('../core/exp-check');
 
 const ROOT = path.resolve(__dirname, '..');
 // 方式は index.html が読み込むもの（modes/_shared.js を除く）。表示名は各ファイルの登録（id と同じ行の label）。
@@ -35,6 +35,7 @@ function main(arg) {
   const sf = path.join(dir, 'setup.json');
   if (fs.existsSync(sf)) { try { setup = read(sf); } catch (e) { console.log(`setup.json を JSON として読めません：${e.message}`); return 1; } }
   const modes = modeList();
+  ({ exp, su: setup } = normPaths(exp, setup));   // ./a.mp4・sub\b.mp4 と書いた動画も、setup.json の videos と同じ名前で引く
   const { errors, warnings } = check(exp, { modes, axes: axesList(), has: p => fs.existsSync(path.join(dir, p)) && fs.statSync(path.join(dir, p)).isFile() }, setup);
   // 画面の中のアンケートの定義（survey・finalSurvey の form）を読んで検査する（ブラウザで開いたときと同じ）
   if (!errors.length) for (const fp of formPaths(exp)) {

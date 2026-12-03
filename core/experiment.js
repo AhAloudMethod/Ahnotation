@@ -972,6 +972,7 @@
     let exp = null, su = null;
     try { exp = await readJSON(cfgFile); } catch (err) { setup(null, get, { errors: ['experiment.json を JSON として読めません：' + err.message] }); return; }
     try { su = setupFile ? await readJSON(setupFile) : null; } catch (err) { setup(null, get, { errors: ['setup.json を JSON として読めません：' + err.message] }); return; }
+    ({ exp, su } = E.normPaths(exp, su));   // ./a.mp4・sub\b.mp4 と書いた動画も、setup.json の videos と同じ名前で引く
     const res = E.check(exp, env(get), su);
     const forms = res.errors.length ? new Map() : await readForms(exp, get, res);
     const cfg = res.errors.length ? exp : E.merge(exp, su);

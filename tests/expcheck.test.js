@@ -111,4 +111,18 @@ const balanced = Object.fromEntries(LM.map((row, p) => [`P0${p + 1}`, row.flatMa
   const lf = lintForm({ elements: [{ type: 'expression', expression: '1' }, { type: 'paneldynamic', templateElements: [{ type: 'text', name: 'q1' }] }, { type: 'html', html: 'x' }] }, 'x');
   check('アンケートの定義：答える欄の無い設問（expression・paneldynamic も）は name を求めない', !lf.errors.length && NO_INPUT.includes('expression') && NO_INPUT.includes('paneldynamic'), JSON.stringify(lf.errors));
 }
+{
+  // 試行の video を ./a.mp4 や sub\b.mp4 と書いても、setup.json の videos（a.mp4・sub/b.mp4）の評価区間を引く
+  const { normPaths, rangeFor, merge } = require('../core/exp-check');
+  const exp = { name: 'x', participants: { P01: [{ mode: 'excel', video: './a.mp4' }, { mode: 'excel', video: 'sub\\b.mp4' }] } };
+  const su = { videos: { 'a.mp4': { start: 1, end: 5, bin: 1 }, './sub/b.mp4': { start: 2, end: 6, bin: 1 } } };
+  const n = normPaths(exp, su);
+  const ts = n.exp.participants.P01, cfg = merge(n.exp, n.su);
+  check('動画のパスをそろえる：先頭の ./ を除き、\\ を / にする（試行の video と setup.json の videos のキー）',
+    ts[0].video === 'a.mp4' && ts[1].video === 'sub/b.mp4' && Object.keys(n.su.videos).join() === 'a.mp4,sub/b.mp4' && exp.participants.P01[0].video === './a.mp4', JSON.stringify(n));
+  check('そろえた後は評価区間を引ける', rangeFor(cfg, ts[0]).start === 1 && rangeFor(cfg, ts[1]).start === 2, JSON.stringify([rangeFor(cfg, ts[0]), rangeFor(cfg, ts[1])]));
+  const dir = folder('expcheck_paths', { name: 'x', participants: { P01: [{ mode: 'excel', video: './a.mp4' }] } }, ['a.mp4'], { videos: { 'a.mp4': { start: 0, end: 4, bin: 1, duration: 12 } } });
+  const r = run(dir);
+  check('npm run exp-check：./a.mp4 と書いた試行も setup.json の評価区間で検査を通る', r.code === 0 && !r.text.includes('評価区間がありません'), r.text);
+}
 console.log('ERRORS: none');

@@ -44,6 +44,19 @@
     return { id: def.id, passes: isObj(def.options) && 'axis' in def.options, cells: !!(d && d.get) || def.model === 'table' };
   }
 
+  // 動画のパスをそろえる：先頭の ./ を除き、\ を / にする（フォルダのファイルを引くときと同じ規則。core/experiment.js の readFolder）。
+  // 試行の video と setup.json の videos のキーを、そろえた写しで返す（検査の前に呼ぶ。元の exp・setup は変えない）
+  const normPath = v => (typeof v === 'string' ? v.replace(/\\/g, '/').replace(/^(\.\/)+/, '') : v);
+  function normPaths(exp, setup) {
+    let e = exp, su = setup;
+    if (isObj(exp) && isObj(exp.participants)) {
+      e = { ...exp, participants: Object.fromEntries(Object.entries(exp.participants).map(([pid, ts]) =>
+        [pid, Array.isArray(ts) ? ts.map(t => (isObj(t) && typeof t.video === 'string' ? { ...t, video: normPath(t.video) } : t)) : ts])) };
+    }
+    if (isObj(setup) && isObj(setup.videos)) su = { ...setup, videos: Object.fromEntries(Object.entries(setup.videos).map(([k, v]) => [normPath(k), v])) };
+    return { exp: e, su };
+  }
+
   // experiment.json と setup.json を合わせる（settings と videos は setup.json から取る）
   function merge(exp, setup) {
     if (!isObj(exp)) return exp;
@@ -290,7 +303,7 @@
     return [...out];
   }
 
-  const api = { SETTINGS, DEF, SURVEY_BUILTINS, NO_INPUT, modeTraits, merge, rangeFor, conditionFor, check, orderWarnings, formPaths, lintForm };
+  const api = { SETTINGS, DEF, SURVEY_BUILTINS, NO_INPUT, modeTraits, normPaths, merge, rangeFor, conditionFor, check, orderWarnings, formPaths, lintForm };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else AH._.expCheck = api;
 })();
