@@ -192,9 +192,12 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     const two = await p.evaluate(() => [AH.S.data.cells.v[2], document.activeElement.value]);
     await p.keyboard.press('Escape'); await p.click('input[data-ax=v][data-s="3"]'); await p.keyboard.type('7'); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
     await p.click('input[data-ax=v][data-s="4"]'); await p.keyboard.type('05'); await p.waitForTimeout(450);
-    const one = await p.evaluate(() => [AH.S.data.cells.v[3], AH.S.data.cells.v[4] ?? null]);
+    await p.keyboard.press('Escape'); await p.click('input[data-ax=a][data-s="4"]'); await p.keyboard.type('95'); await p.waitForTimeout(450);
+    await p.keyboard.press('Escape'); await p.click('input[data-ax=a][data-s="5"]'); await p.keyboard.type('90');
+    const one = await p.evaluate(() => [AH.S.data.cells.v[3], AH.S.data.cells.v[4] ?? null, AH.S.data.cells.a[4] ?? null, AH.S.data.cells.a[5] ?? null]);
     await p.keyboard.press('Escape');
-    check('Excel＋小数：数字を 2 つ続けて打つと小数（5.3）で確定し、1 つなら整数、0 から始まる 2 桁は入らない', JSON.stringify(two) === '[5.3,"5.3"]' && JSON.stringify(one) === '[7,null]', JSON.stringify({ two, one }));
+    check('Excel＋小数：数字を 2 つ続けて打つと小数（5.3）で確定し、1 つなら整数、0 から始まる 2 桁と 9 を超える値（9.5）は入らず、9.0 は入る',
+      JSON.stringify(two) === '[5.3,"5.3"]' && JSON.stringify(one) === '[7,null,null,9]', JSON.stringify({ two, one }));
     // 1軸：その軸の行だけ
     await pick(p, '次元', 'a');
     const ax1 = await p.evaluate(() => [...document.querySelectorAll('table.xl input[data-s="0"]')].map(i => i.dataset.ax));

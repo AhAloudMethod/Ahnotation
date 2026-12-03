@@ -425,8 +425,11 @@
         const x = half(inp.value); if (x !== inp.value) inp.value = x;
         if (!/^\d*\.?\d*$/.test(x)) { bad(inp, ax, s); return; }
         // 数字を 2 つ続けて打つと小数にして確定する（5、3 → 5.3）。値の範囲が 1〜9 なので、2 桁の整数にはならない
-        if (/^[1-9]\d$/.test(x)) { const v = +(x[0] + '.' + x[1]); inp.value = v; put(ax, s, v); }
-        else if (/^0\d$/.test(x)) bad(inp, ax, s);   // 0 は発声なしだけ（0.5 などは入らない）
+        if (/^[1-9]\d$/.test(x)) {
+          const v = +(x[0] + '.' + x[1]);
+          if (v > 9) { bad(inp, ax, s); return; }   // 9.1〜9.9 は範囲の外
+          inp.value = v; put(ax, s, v);
+        } else if (/^0\d$/.test(x)) bad(inp, ax, s);   // 0 は発声なしだけ（0.5 などは入らない）
       });
       inp.addEventListener('change', () => {
         const x = half(inp.value).trim();
