@@ -190,7 +190,16 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     // 数字を 2 つ続けて打つと小数で確定する（5、3 → 5.3）。1 つだけなら Enter で整数
     await p.click('input[data-ax=v][data-s="2"]'); await p.keyboard.type('53');
     const two = await p.evaluate(() => [AH.S.data.cells.v[2], document.activeElement.value]);
-    await p.keyboard.press('Escape'); await p.click('input[data-ax=v][data-s="3"]'); await p.keyboard.type('7'); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+    await p.keyboard.press('Escape'); await p.click('input[data-ax=v][data-s="3"]'); await p.waitForTimeout(100);
+    // 打ちかけ（1 桁）は確定しないが、グラフにはすぐ出す（評価グラフの絵が変わる）。セルを離れて確定した後の絵と同じ
+    const tlImg = () => p.evaluate(() => document.getElementById('tl').toDataURL());
+    const img0 = await tlImg(); await p.keyboard.type('7'); await p.waitForTimeout(50);
+    const img1 = await tlImg(), draftCell = await p.evaluate(() => AH.S.data.cells.v[3] ?? null);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(50);
+    const img2 = await tlImg(), done = await p.evaluate(() => AH.S.data.cells.v[3] ?? null);
+    check('Excel＋小数：打ちかけの値は確定前でも評価グラフに出す（確定後と同じ絵）', img1 !== img0 && draftCell === null && done === 7 && img2 === img1, JSON.stringify({ changed: img1 !== img0, draftCell, done, same: img2 === img1 }));
+    await p.click('input[data-ax=v][data-s="3"]'); await p.keyboard.type('7');
+    await p.keyboard.press('Enter'); await p.waitForTimeout(100);
     await p.click('input[data-ax=v][data-s="4"]'); await p.keyboard.type('05'); await p.waitForTimeout(450);
     await p.keyboard.press('Escape'); await p.click('input[data-ax=a][data-s="4"]'); await p.keyboard.type('95'); await p.waitForTimeout(450);
     await p.keyboard.press('Escape'); await p.click('input[data-ax=a][data-s="5"]'); await p.keyboard.type('90');

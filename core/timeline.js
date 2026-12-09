@@ -33,6 +33,10 @@
   const TICKS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
   const tickStep = G => { const pps = (G.w - PAD_L - PAD_R) / (G.t1 - G.t0 || 1); return TICKS.find(s => s * pps >= 60) || TICKS[TICKS.length - 1]; };
 
+  // 小数の Excel のセルで打ちかけの値（{ ax, s, v }。v が null なら空欄）。確定（change）までは区間の値を変えないが、グラフには今打っている値を出す
+  let cellDraft = null;
+  const setCellDraft = d => { cellDraft = d; drawTimeline(); };
+
   function drawTimeline() {
     const g = tctx, G = geom(), { w, h, D, xOf } = G;
     g.clearRect(0, 0, w, h);
@@ -103,7 +107,8 @@
       } else if (model() === 'table') {
         const c = S.data.cells[L.ax];
         for (let s = 0; s < nSec(); s++) {
-          const cv = _.M.graphCell ? _.M.graphCell(L.ax, s) : c[s];   // 方式が区間の値を別に持つとき（PANAS の合計）
+          const cv = cellDraft && cellDraft.ax === L.ax && cellDraft.s === s ? cellDraft.v   // 打ちかけのセル
+            : _.M.graphCell ? _.M.graphCell(L.ax, s) : c[s];   // 方式が区間の値を別に持つとき（PANAS の合計）
           if (cv == null) continue;
           if (_.curveIsCurve(L.ax, s)) { drawCurveSec(g, L, s, xOf, D); continue; }   // 変化の区間（core/curve.js）は系列の線
           const x0 = xOf(binStart(s)) + 1, bw = xOf(Math.min(_.binEnd(s), D)) - xOf(binStart(s)) - 2;
@@ -371,5 +376,5 @@
   // C キー（core/keys.js と Excel のセル）：今表示しているフレームの始まりで区切る。右クリックで区切れるときだけ効く
   const cutNow = () => { if (!cutsEditable()) return false; _.addCut(_.nowT()); return true; };
 
-  Object.assign(_, { refresh, cutNow, tlView, tlViewReset });
+  Object.assign(_, { refresh, cutNow, tlView, tlViewReset, setCellDraft });
 })();

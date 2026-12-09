@@ -420,18 +420,26 @@
       return AH.setCell(ax, s, v, 'input');
     };
     const half = x => x.replace(/[０-９．]/g, c => (c === '．' ? '.' : String.fromCharCode(c.charCodeAt(0) - 0xFEE0)));   // 全角の数字と小数点を半角に
+    // 打ちかけの値をグラフに出す（確定は change。1 桁で確定すると 5、3 → 5.3 が修正として数えられるため）。範囲の外は出さない
+    const draft = (ax, s, x) => {
+      const v = x === '' ? null : +x.replace(/\.$/, '');
+      AH.setCellDraft(v === null || (/^(0|[1-9](\.\d?)?)$/.test(x) && v <= 9) ? { ax, s, v } : null);
+    };
     function bindReal(inp, ax, s) {
+      inp.addEventListener('blur', () => AH.setCellDraft(null));
       inp.addEventListener('input', () => {
         const x = half(inp.value); if (x !== inp.value) inp.value = x;
-        if (!/^\d*\.?\d*$/.test(x)) { bad(inp, ax, s); return; }
+        if (!/^\d*\.?\d*$/.test(x)) { AH.setCellDraft(null); bad(inp, ax, s); return; }
+        draft(ax, s, x);
         // 数字を 2 つ続けて打つと小数にして確定する（5、3 → 5.3）。値の範囲が 1〜9 なので、2 桁の整数にはならない
         if (/^[1-9]\d$/.test(x)) {
           const v = +(x[0] + '.' + x[1]);
           if (v > 9) { bad(inp, ax, s); return; }   // 9.1〜9.9 は範囲の外
-          inp.value = v; put(ax, s, v);
-        } else if (/^0\d$/.test(x)) bad(inp, ax, s);   // 0 は発声なしだけ（0.5 などは入らない）
+          AH.setCellDraft(null); inp.value = v; put(ax, s, v);
+        } else if (/^0\d$/.test(x)) { AH.setCellDraft(null); bad(inp, ax, s); }   // 0 は発声なしだけ（0.5 などは入らない）
       });
       inp.addEventListener('change', () => {
+        AH.setCellDraft(null);
         const x = half(inp.value).trim();
         if (x === '') { AH.setCell(ax, s, null, 'clear'); return; }
         const v = +x;
