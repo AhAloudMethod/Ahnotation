@@ -61,12 +61,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visib
 .hint{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:30;font-size:13px;color:var(--pen);background:var(--panel);border:1px solid var(--pen);border-radius:4px;padding:4px 14px;box-shadow:0 4px 16px rgba(0,0,0,.12)}
 #refBtn.on{background:var(--f0);border-color:var(--f0);color:#fff}
 #reviewBtn.on{background:var(--val);border-color:var(--val);color:#fff}
-body.review #panel,body.review #under{pointer-events:none;opacity:.75}
-/* 視聴（視聴のみ）：編集できないことが分かるよう、画面の地の色と枠を変え、上端に札を出す */
+/* 視聴（視聴のみ）：編集できないことが一目で分かるよう、画面の地の色と太い枠を変え、上端に戻り方つきの札を出す。
+   入力の欄は薄く灰色にして押せなくし、真ん中に「入力できません」の札を重ねる（札は薄くしないよう、欄の中身だけを薄くする） */
 main{position:relative}
-body.review main{background:color-mix(in srgb,var(--val) 12%,var(--bg));box-shadow:inset 0 0 0 3px var(--val)}
-body.review main::before{content:'視聴中（値は変えられません）';position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:5;
-  font-size:12px;color:#fff;background:var(--val);padding:1px 14px;border-radius:0 0 4px 4px;pointer-events:none;white-space:nowrap}
+body.review main{background:color-mix(in srgb,var(--val) 22%,var(--bg));box-shadow:inset 0 0 0 6px var(--val)}
+body.review main::before{content:'視聴中：値は変えられません（V で評価に戻る）';position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:5;
+  font-size:15px;font-weight:700;color:#fff;background:var(--val);padding:4px 24px;border-radius:0 0 6px 6px;pointer-events:none;white-space:nowrap}
+body.review #panel,body.review #under{pointer-events:none;position:relative}
+body.review #panel>*,body.review #under>*{opacity:.4;filter:grayscale(.7)}
+body.review #panel::after,body.review #under:not(:empty)::after{content:'視聴中は入力できません';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:3;
+  font-size:14px;font-weight:700;color:#fff;background:var(--val);padding:4px 16px;border-radius:4px;white-space:nowrap}
 .listenBox{font-size:12px;white-space:nowrap;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:3px 8px}
 .listenBox.on{color:var(--ink);border-color:var(--pen)}
 .listenBox.rec{color:#fff;background:var(--pen);border-color:var(--pen)}
@@ -233,9 +237,12 @@ canvas.trace{width:100%;height:280px;display:block;cursor:ns-resize}
 .padBtn.on{background:var(--pen);border-color:var(--pen);color:#fff}
 
 /* 実験モード：参加者が選べる要素を隠す。開始前・完了後は全画面の覆いで操作を止める */
-body.exp header .inline,body.exp #openBtn,body.exp #expBtn,body.exp header .rgWrap,body.exp #tlBtn,body.exp #exportBtn,body.exp #importBtn{display:none}
+body.exp header .inline,body.exp #openBtn,body.exp #expBtn,body.exp header .rgWrap:not(.helpWrap),body.exp #tlBtn,body.exp #exportBtn,body.exp #importBtn{display:none}
 body.exp:not(.expVoicedBtn) #voicedBtn,body.exp:not(.expReview) #reviewBtn,body.exp:not(.expRef) #refBtn,body.exp:not(.expVoice) #voiceBtn,body.exp:not(.expVwin) #vwinBtn,body.exp:not(.expTimerOn) #expTimer,body.exp:not(.expWait) #vwinBtn{display:none}
 body.exp .optCtl{display:none}
+/* 「？」（操作の説明とキー操作）は実験中も出す。右端（完了の右）に置き、設定に触れる「もっと詳しく」は出さない */
+body.exp .helpWrap{order:1}
+body.exp #helpPanel .gMore{display:none}
 html:has(body.exp),body.exp{overscroll-behavior-x:none}
 .expInfo{font-size:13px;color:var(--muted);white-space:nowrap}
 .expTimer{order:-1;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}

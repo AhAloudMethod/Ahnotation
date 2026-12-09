@@ -187,7 +187,7 @@ const BAD = makeFolder('exp_bad', {
   check('トラックパッドのスワイプで戻らない（overscroll-behavior-x: none）', nav.over === 'none', nav.over);
   check('ページを閉じるときに確認を出す（beforeunload）', nav.unload);
   const hidden = {};
-  for (const s of ['#pid', '#mode', '#openBtn', '#expBtn', '#setBtn', '#rgBtn', '#helpBtn', '#tlBtn', '#exportBtn', '#reviewBtn', '#voiceBtn', '#vwinBtn']) hidden[s] = !(await vis(s));
+  for (const s of ['#pid', '#mode', '#openBtn', '#expBtn', '#setBtn', '#rgBtn', '#tlBtn', '#exportBtn', '#reviewBtn', '#voiceBtn', '#vwinBtn']) hidden[s] = !(await vis(s));
   check('参加者 ID・方式・設定・評価区間・グラフの開閉・書き出し・視聴・音声入力・別ウィンドウを隠す', Object.values(hidden).every(Boolean), JSON.stringify(hidden));
   const r1 = await p.evaluate(() => ({ mode: AH.S.meta.mode, pid: AH.S.meta.participant, face: AH.S.meta.options.face, axes: AH._.axesId(), f0: AH._.f0Shown(),
     tl: !document.body.classList.contains('noTl'), grid: AH._.gridShown(), edit: document.getElementById('graphEdit').checked,
@@ -209,6 +209,18 @@ const BAD = makeFolder('exp_bad', {
   // 開始 → 再生 → 停止 → 完了
   const timerPre = await vis('#expTimer');
   await p.click('#expStart');
+  await p.waitForTimeout(200);
+  // 「？」（操作の説明）は右端に出す。開くと設定に触れる「もっと詳しく」は出さず、キー操作は今効くものだけ（視聴のボタンが無いので V、記録オン／オフの無い方式なので B は出さない）。開閉を操作ログに残す
+  const helpAt = await p.evaluate(() => { const b = document.getElementById('helpBtn').getBoundingClientRect(), d = document.getElementById('expDoneBtn').getBoundingClientRect(); return b.left >= d.right; });
+  await p.click('#helpBtn'); await p.waitForTimeout(100);
+  const help = await p.evaluate(() => ({ open: !document.getElementById('helpPanel').hidden,
+    more: getComputedStyle(document.querySelector('#helpPanel .gMore')).display,
+    keys: [...document.querySelectorAll('#helpPanel .keyList dt')].filter(d => !d.hidden).map(d => d.textContent) }));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+  const helpLog = await p.evaluate(() => AH.S.log.filter(l => l.type === 'help').map(l => l.value));
+  check('実験モードでも「？」を完了の右に出し、キー操作は今効くものだけを出す（開閉を操作ログに残す）',
+    (await vis('#helpBtn')) && helpAt && help.open && help.more === 'none' && help.keys.includes('Space') && !help.keys.includes('V') && !help.keys.includes('B') && same(helpLog, ['on', 'off']),
+    JSON.stringify({ helpAt, help, helpLog }));
   check('開始で覆いが消え、完了ボタンが出る', (await state()) === 'running' && !(await vis('#expCover')) && (await vis('#expDoneBtn')));
   await p.waitForTimeout(1300);
   const timer = await p.evaluate(() => { const e = document.getElementById('expTimer'), h = document.querySelector('header').getBoundingClientRect(), r = e.getBoundingClientRect(); return { text: e.textContent, left: r.left - h.left }; });

@@ -67,8 +67,17 @@
   }
 
   // 説明パネル（#helpPanel）の開閉に合わせて吹き出しを出し入れする（開閉は core/layout.js）
+  // キー操作の一覧は、今の画面で効くものだけを出す（視聴のボタンが無い・記録のオン／オフが無い方式・区切れない・Excel のセルが無い・発声のボタンが無い）
+  const vis = id => { const el = $(id); return !!el && el.getClientRects().length > 0; };
+  function keyRows() {
+    const ok = { review: vis('reviewBtn'), arm: !!_.M && !!_.M.writeMode && _.M.writeMode() === 'armed', cut: _.cutsEditable(), xl: !!document.querySelector('table.xl input'), voiced: vis('voicedBtn') };
+    for (const el of document.querySelectorAll('#helpPanel .keyList [data-k]')) el.hidden = !ok[el.dataset.k];
+  }
+  let was = false;
   function sync() {
     const on = !$('helpPanel').hidden;
+    if (on !== was) { was = on; _.addLog('help', { value: on ? 'on' : 'off' }); }   // 実験の分析で、説明を開いたかが分かるように
+    if (on) keyRows();
     layer.hidden = !on; dim.hidden = !on; document.body.classList.toggle('guide', on);
     $('helpBtn').classList.toggle('on', on);
     if (on) requestAnimationFrame(render); else layer.innerHTML = '';
