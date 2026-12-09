@@ -210,15 +210,15 @@ const BAD = makeFolder('exp_bad', {
   const timerPre = await vis('#expTimer');
   await p.click('#expStart');
   await p.waitForTimeout(200);
-  // 「？」（操作の説明）は右端に出す。開くと設定に触れる「もっと詳しく」は出さず、キー操作は今効くものだけ（視聴のボタンが無いので V、記録オン／オフの無い方式なので B は出さない）。開閉を操作ログに残す
-  const helpAt = await p.evaluate(() => { const b = document.getElementById('helpBtn').getBoundingClientRect(), d = document.getElementById('expDoneBtn').getBoundingClientRect(); return b.left >= d.right; });
+  // 「？」（操作の説明）は完了の左に出す。開くと設定に触れる「もっと詳しく」は出さず、キー操作は今効くものだけ（視聴のボタンが無いので V、記録オン／オフの無い方式なので B は出さない）。開閉を操作ログに残す
+  const helpAt = await p.evaluate(() => { const b = document.getElementById('helpBtn').getBoundingClientRect(), d = document.getElementById('expDoneBtn').getBoundingClientRect(); return b.right <= d.left && d.left - b.right < 40; });
   await p.click('#helpBtn'); await p.waitForTimeout(100);
   const help = await p.evaluate(() => ({ open: !document.getElementById('helpPanel').hidden,
     more: getComputedStyle(document.querySelector('#helpPanel .gMore')).display,
     keys: [...document.querySelectorAll('#helpPanel .keyList dt')].filter(d => !d.hidden).map(d => d.textContent) }));
   await p.keyboard.press('Escape'); await p.waitForTimeout(100);
   const helpLog = await p.evaluate(() => AH.S.log.filter(l => l.type === 'help').map(l => l.value));
-  check('実験モードでも「？」を完了の右に出し、キー操作は今効くものだけを出す（開閉を操作ログに残す）',
+  check('実験モードでも「？」を完了の左に出し、キー操作は今効くものだけを出す（開閉を操作ログに残す）',
     (await vis('#helpBtn')) && helpAt && help.open && help.more === 'none' && help.keys.includes('Space') && !help.keys.includes('V') && !help.keys.includes('B') && same(helpLog, ['on', 'off']),
     JSON.stringify({ helpAt, help, helpLog }));
   check('開始で覆いが消え、完了ボタンが出る', (await state()) === 'running' && !(await vis('#expCover')) && (await vis('#expDoneBtn')));
