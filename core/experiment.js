@@ -591,7 +591,7 @@
       const last = st === 'finished', sv = surveys(X.i, X.i + 1 >= X.trials.length), opened = new Set(), rows = [];
       const anyPage = sv.some(inPage), allPage = sv.length && sv.every(inPage);
       X.surveyPending = anyPage;
-      const next = last ? '<p>すべての試行が終わりました。ありがとうございました。</p><button id="expSum" type="button">要約をもう一度書き出す</button>'
+      const next = last ? '<p>すべての試行が終わりました。ありがとうございました。</p><div class="expEnd"><button id="expSum" type="button">要約をもう一度書き出す</button><button id="expExit" type="button">実験モードを終える</button></div>'
         : '<button id="expNext" type="button" class="expMain">次へ</button>';
       const many = sv.length > 1;
       const label = (s, k) => s.label || (inPage(s) ? (s.builtin ? _.survey.builtinLabel(s.builtin) : many ? `アンケート ${k + 1}` : 'アンケート') + ' に答える' : many ? `アンケート ${k + 1} を開く` : 'アンケートを開く');
@@ -620,7 +620,10 @@
           const m = $('expSurveyErr'); m.hidden = false; m.textContent = `アンケートを出せません（${err.message}）。実験者に知らせてください`;
         }
       }));
-      if (last) $('expSum').addEventListener('click', () => _.download(summaryName(), summaryCSV(), 'text/csv'));
+      if (last) {
+        $('expSum').addEventListener('click', () => _.download(summaryName(), summaryCSV(), 'text/csv'));
+        $('expExit').addEventListener('click', exit);   // Ctrl+Shift+E と同じく確認を出してから抜ける
+      }
       else $('expNext').addEventListener('click', () => startTrial(nextTrial(X.i)));
     } else cover('');
   }

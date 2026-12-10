@@ -516,7 +516,9 @@ const BAD = makeFolder('exp_bad', {
   check('やり直した試行の後に終えていない試行が無ければ、「次へ」を出さずに終わりの案内を出す（最後の試行でなければ finalSurvey も出さない）',
     !(await vis('#expNext')) && (await vis('#expSum')) && !(await p.$('.expSurvey')), await p.$eval('#expCard', c => c.textContent));
   await p.waitForTimeout(500);
-  await exitExp(); await p.waitForTimeout(500);
+  await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('#expExit')]);
+  check('最後の画面の「実験モードを終える」で、確認の後に通常の画面へ戻る', await p.evaluate(() => !document.body.classList.contains('exp') && !AH._.expOn()));
+  await p.waitForTimeout(500);
 
   // ---- 動画より長い評価区間：試行を始めない
   await p.setInputFiles('#expDir', GOOD);

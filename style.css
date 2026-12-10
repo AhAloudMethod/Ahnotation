@@ -278,6 +278,7 @@ html:has(body.exp),body.exp{overscroll-behavior-x:none}
 .expZips li{margin:2px 0}
 .expAfter{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .expAfter[hidden]{display:none}
+.expEnd{display:flex;gap:8px;flex-wrap:wrap}
 .expSurveys{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-bottom:12px}
 .expSurvey.expOpened::after{content:"　✓ 開きました"}
 .expAlign{position:fixed;top:56px;right:16px;z-index:900;display:flex;flex-direction:column;gap:8px;align-items:flex-start;width:min(440px,calc(100vw - 32px));
