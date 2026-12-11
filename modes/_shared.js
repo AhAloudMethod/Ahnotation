@@ -402,7 +402,7 @@
   let lastCell = null;
   const cellSec = () => (lastCell && Math.abs(video.currentTime - lastCell.t) < 0.002 ? lastCell.s : AH.curSec());
   const setCellSec = s => { lastCell = { s, t: video.currentTime }; };   // グラフで押した区間を対象にする（core/timeline.js）
-  // curve：区間内で変化を使う（変化にした区間のセルは表示だけ。クリックでその区間へ移る）
+  // curve：区間内で変化を使う（変化にした区間のセルは始め→終わりと形を出す。クリックでその区間へ移り、数字を打つとその軸は普通のセルに戻る）
   function xlTable(under, axes = ['v', 'a'], real = false, curve = false) {
     const { grid, follow } = xlWrap(under);
     let sig = '', lastAx = axes[0];   // lastAx：最後に入れていたセルの行（セルの外で数字を押したときの入れ先）
@@ -411,10 +411,13 @@
     let via = null;
     const focusBy = (inp, how) => { via = how; inp.focus(); via = null; };
     const isCv = (ax, s) => curve && S.data.cells[ax][s] === 'curve';
+    const shown = (ax, s) => (isCv(ax, s) ? '' : String(S.data.cells[ax][s] ?? ''));   // 入力欄に出す値（変化の区間の入力欄は空。表示は .cvTxt）
     const sigNow = () => AH.rangeSig() + (curve ? '|' + axes.map(ax => [...Array(AH.nSec()).keys()].map(s => (isCv(ax, s) ? 1 : 0)).join('')).join('|') : '');
-    const bad = (inp, ax, s) => { inp.value = S.data.cells[ax][s] ?? ''; inp.classList.add('bad'); setTimeout(() => inp.classList.remove('bad'), 400); };
+    const bad = (inp, ax, s) => { inp.value = shown(ax, s); inp.classList.add('bad'); setTimeout(() => inp.classList.remove('bad'), 400); };
     const put = (ax, s, v) => {
       const others = axes.filter(o => o !== ax), c = S.data.cells;
+      // 変化の区間のセルに打ったとき：その軸を打った値の普通のセルにする（0 なら両軸とも 0。core/curve.js の setConst）
+      if (axes.some(o => isCv(o, s)) && (isCv(ax, s) || v === 0)) return AH.curveSetConst(s, v === 0 ? Object.fromEntries(axes.map(o => [o, 0])) : { [ax]: v });
       if (v === 0) return AH.setCells(s, Object.fromEntries(axes.map(o => [o, 0])), 'input');
       if (others.some(o => c[o][s] === 0)) return AH.setCells(s, { [ax]: v, ...Object.fromEntries(others.filter(o => c[o][s] === 0).map(o => [o, null])) }, 'input');
       return AH.setCell(ax, s, v, 'input');
@@ -457,8 +460,13 @@
         const L = AH.ax(ax), name = `${L.name}(1:${L.lo}ー9:${L.hi})`;
         tr = h('tr', {}, `<th>${name}</th>`);
         for (let s = 0; s < n; s++) {
-          if (isCv(ax, s)) { tr.appendChild(h('td', { 'data-s': s, 'data-ax': ax, class: 'cv', title: '区間内で変化（グラフで入れる）', onclick: () => { lastCell = null; AH.seekTo(AH.binStart(s) + 0.001); } })); continue; }
           const td = h('td', { 'data-s': s }), inp = h('input', { type: 'text', inputmode: real ? 'decimal' : 'numeric', maxlength: real ? '3' : '1', 'data-ax': ax, 'data-s': s, 'aria-label': `${name} ${AH.secLabel(s)}` });
+          // 変化の区間のセル：区間の始め→終わりと形を出し（.cvTxt）、上に重ねた入力欄で数字を打てる（打つとその軸は普通のセルになる）。押すと区間の始めへ移る
+          if (isCv(ax, s)) {
+            Object.assign(td, { className: 'cv', title: '区間内で変化（グラフで入れる。数字を打つと一定の値のセルに戻る）' }); td.dataset.ax = ax;
+            td.appendChild(h('span', { class: 'cvTxt' })); inp.placeholder = ' ';
+            inp.addEventListener('click', () => { lastCell = null; AH.seekTo(AH.binStart(s) + 0.001); });
+          }
           if (real) bindReal(inp, ax, s);
           else inp.addEventListener('input', () => {
             const x = inp.value.trim();
@@ -475,7 +483,7 @@
             if (e.key === 'Escape') { inp.blur(); return; }
             // 数字は確定した値を打ち直す。maxlength まで入っていると打てないので、中身を選んでから入れる（小数の打ちかけ 7.2 などはそのまま）
             if (/^[0-9０-９]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && inp.selectionStart === inp.selectionEnd
-              && inp.value.length >= inp.maxLength && inp.value === String(S.data.cells[ax][s] ?? '')) inp.select();
+              && inp.value.length >= inp.maxLength && inp.value === shown(ax, s)) inp.select();
             // R：入れているセルの区間を始めから終わりまで再生して止める（聴いてから入力がオフでも。セルに R は入らない）
             if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); AH._.listenPlaySec(s); return; }
             if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); AH._.frameStep(e.key === 'ArrowLeft' ? -1 : 1); return; }   // Ctrl+←→：1 フレーム移動
@@ -484,7 +492,7 @@
             if (curve && AH._.M && AH._.M.curveKey && AH._.M.curveKey(e)) { e.preventDefault(); return; }   // 区間内で変化のボタンのショートカットキー（modes/custom.js）
             if (!move) return;
             e.preventDefault();
-            // 次のセル。変化の区間のセル（入力欄が無い）と、発声なしの事前設定の列（固定）は飛ばして、同じ向きに進む
+            // 次のセル。発声なしの事前設定の列（固定）は飛ばして、同じ向きに進む（変化の区間のセルにも止まる）
             let rr = r, ss = s, nx = null;
             for (let k = 0; k < axes.length * n && !nx; k++) {
               if (e.key === 'Enter') { rr += move[0] === 0 ? 0 : back; if (rr < 0 || rr > last) { rr = rr < 0 ? last : 0; ss += back; } }
@@ -508,19 +516,19 @@
       });
       grid.appendChild(tb);
       const back = keep && grid.querySelector(`input[data-ax="${keep.ax}"][data-s="${keep.s}"]`);
-      if (back) { back.value = S.data.cells[keep.ax][+keep.s] ?? ''; focusBy(back, 'rebuild'); back.select(); }
+      if (back) { back.value = shown(keep.ax, +keep.s); focusBy(back, 'rebuild'); back.select(); }
     }
     const update = () => {
       if (!S.meta.duration) return;
       if (sig !== sigNow()) build();
       const cur = AH.curSec();
-      for (const td of grid.querySelectorAll('td.cv')) { const x = curveText(AH.curveInfo(td.dataset.ax, +td.dataset.s)); if (td.innerHTML !== x) td.innerHTML = x; }
+      for (const td of grid.querySelectorAll('td.cv')) { const x = curveText(AH.curveInfo(td.dataset.ax, +td.dataset.s)), sp = td.firstChild; if (sp.innerHTML !== x) sp.innerHTML = x; }
       const ro = AH.reviewing();   // 視聴の間はセルに打てない
       for (const inp of grid.querySelectorAll('input')) {
         const nvl = AH.novoiceLocked(+inp.dataset.s);   // 発声なしの事前設定の列は打てない
         inp.readOnly = ro || nvl; inp.classList.toggle('nvLock', nvl);
-        const v = S.data.cells[inp.dataset.ax][+inp.dataset.s];
-        if (document.activeElement !== inp && inp.value !== String(v ?? '')) inp.value = v ?? '';
+        const v = shown(inp.dataset.ax, +inp.dataset.s);
+        if (document.activeElement !== inp && inp.value !== v) inp.value = v;
       }
       follow(cur);
       // 区間内で変化：パネルのボタンの対象の区間を、表の列の枠で示す
@@ -532,13 +540,13 @@
       if (!m || e.ctrlKey || e.metaKey || e.altKey) return false;
       const s = AH.inputSec(); if (s == null) return true;   // 評価区間の外（案内を出す）
       const inp = grid.querySelector(`input[data-ax="${lastAx}"][data-s="${s}"]`);
-      if (!inp || inp.readOnly) return true;   // 変化の区間・発声なしの固定の列
+      if (!inp || inp.readOnly) return true;   // 発声なしの固定の列
       focusBy(inp, 'digit'); inp.value = m[1]; inp.dispatchEvent(new Event('input'));
       return true;
     };
     return update;
   }
-  // 区間内で変化（カスタムの Excel。core/curve.js）の変化の区間のセル：表示だけ。区間の始めの値→終わりの値（整数に丸める）と形の印を出す。
+  // 区間内で変化（カスタムの Excel。core/curve.js）の変化の区間のセルの表示：区間の始めの値→終わりの値（整数に丸める）と形の印を出す。
   // 入れていない区間は空欄、発声なしは 0
   const SHAPE_MARK = { line: '直', early: '前', late: '後', free: '描' };
   const curveText = c => {

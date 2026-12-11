@@ -342,6 +342,10 @@ body.noTl .tl:has(#curveZoom:not([hidden])){display:block}   /* 評価グラフ�
 #curveZoom canvas{flex:1 1 auto;min-height:0;width:100%;display:block;cursor:crosshair;touch-action:none}
 table.xl td.cv{min-width:46px;height:28px;font-size:14px;cursor:pointer;white-space:nowrap;padding:0 4px;background:color-mix(in srgb,var(--f0) 10%,transparent)}
 table.xl td.cv small{font-size:10px;color:var(--muted);margin-left:2px}
+/* 変化の区間のセル：表示（.cvTxt）の上に入力欄を重ねる。打ち始めたら表示を隠す */
+table.xl td.cv{position:relative}
+table.xl td.cv input{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+table.xl td.cv:has(input:not(:placeholder-shown)) .cvTxt{visibility:hidden}
 table.xl input.bad{background:color-mix(in srgb,var(--pen) 30%,transparent)}
 .refTitle{font-size:13px;font-weight:600;margin-bottom:4px}
 .cutBox,.nvBox{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
