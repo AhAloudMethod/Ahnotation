@@ -20,4 +20,14 @@ const waitDownload = async (downloads, name, ms = 10000) => {
   return hit();
 };
 
-module.exports = { ROOT, URL, VID, BROWSER, OUT, out, waitDownload };
+// 実験モードの「完了」は，全部の区間に値を入れるまで押せない（core/experiment.js）．
+// 完了の後を確かめるテストは，空の区間に 5 を入れてから押す（入れた値は変えない．区間ごとに値を入れる方式だけ）
+const clickDone = async p => {
+  await p.evaluate(() => {
+    if (AH._.model() !== 'table') return;
+    for (let s = 0; s < AH.nSec(); s++) for (const ax of ['v', 'a']) { const x = AH.S.data.cells[ax][s]; if (x == null || x === '') AH.S.data.cells[ax][s] = 5; }
+  });
+  await p.click('#expDoneBtn');
+};
+
+module.exports = { ROOT, URL, VID, BROWSER, OUT, out, waitDownload, clickDone };

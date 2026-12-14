@@ -158,7 +158,9 @@
       const t = sums(row(s)); return t.n === ITEMS.length ? t[ax === 'v' ? 'pa' : 'na'] : null;
     },
     // 実験モードの要約（core/experiment.js）の filled_v・filled_a：1〜9 化がオフでも、全項目に答えた区間の数を数える
-    filledCount() { let n = 0; for (let s = 0; s < AH.nSec(); s++) if (isNV(s) || sums(row(s)).n === ITEMS.length) n++; return n; },   // 発声なしの印も「入れた区間」に数える（Excel の 0 と同じ）
+    // 区間 s に答えたか（全項目に答えたか，発声なしの印）．実験モードの完了も，全区間に答えるまで押せない
+    binFilled(s) { return isNV(s) || sums(row(s)).n === ITEMS.length; },   // 発声なしの印も「入れた区間」に数える（Excel の 0 と同じ）
+    filledCount() { let n = 0; for (let s = 0; s < AH.nSec(); s++) if (this.binFilled(s)) n++; return n; },
     // 書き出し（core/export.js）：項目ごとの回答と PA・NA の合計
     extraCsv() {
       const n = AH.nSec(), rowsOut = [];

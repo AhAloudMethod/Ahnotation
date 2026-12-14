@@ -4,7 +4,7 @@
 const { chromium } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
-const { URL, VID, BROWSER, out } = require('./_env');
+const { URL, VID, BROWSER, out, clickDone } = require('./_env');
 const { convert } = require('../tools/gform/convert');
 const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
 
@@ -82,7 +82,7 @@ const BADFORM = makeFolder('survey_bad', {
   const runTrial = async () => {
     await p.waitForFunction(() => AH._.expState() === 'ready');
     await p.click('#expStart');
-    await p.click('#expDoneBtn');
+    await clickDone(p);
     await p.waitForFunction(() => ['done', 'finished'].includes(AH._.expState()));
     await p.waitForTimeout(400);
   };

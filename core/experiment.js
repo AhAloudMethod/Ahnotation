@@ -667,8 +667,28 @@
     addLog('task_start', { value: X.i + 1 });
     setState('running');
   }
+  // 値を入れた区間か．区間内で変化（core/curve.js）の変化の区間は，書き込みがかかった区間を入れたとする
+  const cellFilled = (ax, s) => { const x = S.data.cells[ax][s]; return x === 'curve' ? !!(_.curveInfo(ax, s) || {}).entered : x != null && x !== ''; };
+  // 値を入れていない区間（区間ごとに値を入れる方式だけ）．方式の次元が片方の軸だけなら，その軸だけを見る．PANAS は方式が決める
+  function emptyBins() {
+    if (_.model() !== 'table') return [];
+    const dims = (S.meta.options || {}).dims, axes = dims === 'v' || dims === 'a' ? [dims] : ['v', 'a'], out = [];
+    for (let s = 0; s < _.nSec(); s++) if (_.M.binFilled ? !_.M.binFilled(s) : !axes.every(ax => cellFilled(ax, s))) out.push(s);
+    return out;
+  }
   async function complete() {
     if (!X || X.state !== 'running') return;
+    // 全部の区間に値を入れるまで完了させない（実験3 で無音の区間や短い区間を空けたまま完了した評価者がいた）．
+    // 押した記録を操作ログに残し，最初の空の区間へ移る
+    const empty = emptyBins();
+    if (empty.length) {
+      addLog('done_blocked', { value: empty.length, detail: 'bins ' + empty.join(',') });
+      const shown = empty.slice(0, 8).map(_.secLabel).join('、') + (empty.length > 8 ? ' など' : '');
+      alert(`値を入れていない区間が ${empty.length} つあります（${shown}）。全部の区間に値を入れてから完了してください。最初の空の区間へ移ります`);
+      if (!video.paused) video.pause();
+      _.seekTo((_.binStart(empty[0]) + _.binEnd(empty[0])) / 2);
+      return;
+    }
     const ps = passList(), pn = ps ? passAt(S.log).n : 0, next = ps && pn + 1 < ps.length;
     if (!confirm(next ? `${axName(ps[pn])}の評価を終えて、${axName(ps[pn + 1])}の評価に進みますか？（進むと、${axName(ps[pn])}の評価は変えられません）`
       : '評価を終えて完了しますか？（完了すると、この動画の評価は変えられません）')) return;
@@ -732,8 +752,8 @@
     }
     if (playAt != null) play += w1 - playAt;
     if (revAt != null) rev += w1 - revAt;
-    // 値を入れた区間の数。区間内で変化（core/curve.js）の変化の区間は、書き込みがかかった区間を数える
-    const bins = _.nSec(), filled = ax => _.M.filledCount ? _.M.filledCount(ax) : S.data.cells[ax].slice(0, bins).filter((x, s) => (x === 'curve' ? (_.curveInfo(ax, s) || {}).entered : x != null && x !== '')).length;
+    // 値を入れた区間の数（cellFilled）
+    const bins = _.nSec(), filled = ax => { if (_.M.filledCount) return _.M.filledCount(ax); let n = 0; for (let s = 0; s < bins; s++) if (cellFilled(ax, s)) n++; return n; };
     return { trial: X.i + 1, practice: t.practice ? 1 : 0, mode: t.mode, condition: cond(t), video: vidName(t),
       start_iso: S.meta.experiment.start_iso || '', end_iso: S.meta.experiment.end_iso || '',
       task_ms: +(w1 - w0).toFixed(1), play_ms: +play.toFixed(1), review_ms: +rev.toFixed(1),

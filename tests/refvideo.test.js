@@ -4,7 +4,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright-core');
-const { URL, VID, BROWSER, out } = require('./_env');
+const { URL, VID, BROWSER, out, clickDone } = require('./_env');
 const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
 
 // 基準音声の動画：1.5〜2.5 秒だけ 300Hz の声が入る 4 秒の動画
@@ -93,7 +93,7 @@ function makeFolder(name, files, videos) {
   await p.waitForFunction(() => AH._.expState() === 'ready'); await refReady();
   const e1 = await p.evaluate(() => ({ rv: (AH._.refVideo() || {}).name, span: AH._.refSpan(), log: AH.S.log.filter(l => l.type === 'ref_video').map(l => l.value + ' ' + l.detail) }));
   check('実験モード：setup.json の refVideo の動画の最初の声を基準音声にする（操作ログに setup と残す）', e1.rv === 'ref.mp4' && Math.abs(e1.span.t0 - 1.5) < 0.03 && e1.log.join() === 'set ref.mp4 setup', JSON.stringify(e1));
-  await p.click('#expStart'); await p.click('#expDoneBtn');
+  await p.click('#expStart'); await clickDone(p);
   await p.waitForFunction(() => AH._.expState() === 'done'); await p.click('#expNext');
   await p.waitForFunction(() => AH._.expState() === 'ready');
   const e2 = await p.evaluate(() => ({ rv: AH._.refVideo(), log: AH.S.log.filter(l => l.type === 'ref_video').map(l => l.value) }));
@@ -117,7 +117,7 @@ function makeFolder(name, files, videos) {
   check('渡すと record に基準音声の大きさと更新日時を残す',
     typeof r1.ref_video_size === 'number' && r1.ref_video_size > 0 && typeof r1.ref_video_last_modified === 'number', JSON.stringify(r1));
   check('渡すと record にプレイの録画の更新日時を残す', typeof r1.last_modified === 'number' && r1.last_modified > 0, JSON.stringify(r1));
-  await p.click('#expStart'); await p.click('#expDoneBtn');
+  await p.click('#expStart'); await clickDone(p);
   await p.waitForFunction(() => AH._.expState() === 'done'); await p.click('#expNext');
   await p.waitForFunction(() => AH._.expState() === 'pick');
   await p.setInputFiles('#expRecFile', path.join(REC, 'take.mp4'));
