@@ -99,6 +99,23 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.close();
   }
 
+  // ---- 3b. 打ちかけのセル（小数は change で確定）からグラフを押すと、セルを先に確定して取り消しの順を保つ
+  {
+    const p = await open({ values: 'real' });
+    await p.click('input[data-ax=v][data-s="1"]'); await p.keyboard.type('6'); await p.waitForTimeout(80);
+    const g = await graph(p);
+    await drag(p, g('v', 3.5, 8), g('v', 3.5, 8), 1);
+    const cells = () => p.evaluate(() => [AH.S.data.cells.v[1] ?? null, AH.S.data.cells.v[3] ?? null]);
+    const types = (await p.evaluate(() => AH.S.log.map(e => e.type))).filter(t => t === 'cell_input' || t === 'graph_cells');
+    check('セルの確定を graph_cells より前に残す', JSON.stringify(types) === '["cell_input","graph_cells"]', JSON.stringify(types));
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(80);
+    const u1 = await cells();
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(80);
+    const u2 = await cells();
+    check('Ctrl+Z の 1 回目はグラフ、2 回目はセルを戻す', JSON.stringify(u1) === '[6,null]' && JSON.stringify(u2) === '[null,null]', JSON.stringify({ u1, u2 }));
+    await p.close();
+  }
+
   // ---- 4. 書き込み（strokes）の書き始めの時刻
   {
     const p = await open({ curve: 'on' });
