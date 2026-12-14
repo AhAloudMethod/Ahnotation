@@ -241,6 +241,10 @@
   tl.addEventListener('contextmenu', e => { if (cutsEditable()) e.preventDefault(); });
   tl.addEventListener('pointerdown', e => {
     if (!S.meta.duration) return;
+    // 打ちかけの入力欄（小数のセルなど。change で確定する）を先に確定する。
+    // フォーカスが移るのは pointerdown の後なので、そのままではグラフの編集が先に取り消しの履歴に積まれる
+    const ae = document.activeElement;
+    if (ae && ae !== tl && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) ae.blur();
     const r = tl.getBoundingClientRect(), y = e.clientY - r.top;
     if (e.button === 2) {   // 右クリックはグラフ編集・シークに使わない
       if (!cutsEditable()) return;
