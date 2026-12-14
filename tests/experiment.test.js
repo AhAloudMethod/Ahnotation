@@ -6,7 +6,7 @@
 const { chromium } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
-const { URL, VID, BROWSER, out, waitDownload } = require('./_env');
+const { URL, VID, BROWSER, out, waitDownload, clickDone } = require('./_env');
 const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const JOY = 'Test Joystick (Vendor: 1234 Product: 0001)';
@@ -213,7 +213,7 @@ const BAD = makeFolder('exp_bad', {
   check('グラフを出していても、右クリックで評価区間の区切りを置けない', await p.evaluate(() => !AH.S.meta.range.edges && !AH.S.log.some(l => l.type === 'range_cut')));
   await p.keyboard.press('KeyV'); await p.waitForTimeout(100);
   check('視聴を許していない試行では V が効かない', !(await p.evaluate(() => AH._.reviewing())));
-  await p.click('#expDoneBtn');
+  await clickDone(p);
   await p.waitForFunction(() => AH._.expState() === 'done');
   await p.waitForTimeout(500);
   const names1 = downloads.map(d => d.suggestedFilename());
@@ -242,7 +242,7 @@ const BAD = makeFolder('exp_bad', {
   check('視聴を許した試行では視聴ボタンが出る', await vis('#reviewBtn'));
   check('settings の timer を false にした試行では経過時間を出さない', !(await vis('#expTimer')));
   check('条件名（全体の conditions）を進行の表示と開始の覆いに出す', info2[0] === '2 / 2　条件B' && info2[1] === '2 / 2　条件B', JSON.stringify(info2));
-  await p.click('#expDoneBtn');
+  await clickDone(p);
   await p.waitForFunction(() => AH._.expState() === 'finished');
   await p.waitForTimeout(500);
   const z2 = await zip('P01_t02_a_excel.zip');
@@ -386,8 +386,16 @@ const BAD = makeFolder('exp_bad', {
   await p.waitForFunction(() => AH._.expState() === 'ready');
   await p.click('#expStart');
   await p.evaluate(() => { AH._.setRange({ edges: [1, 4, 7, 11], count: 3 }); AH.setCell('v', 0, 7); AH.setCell('a', 0, 3); AH.setCell('v', 2, 2); });
+  // 空の区間（区間 1 の両方の軸，区間 2 の覚醒度）があると完了できない
+  const nd0 = dialogs.length;
+  await p.click('#expDoneBtn'); await p.waitForTimeout(300);
+  const blk = await p.evaluate(() => ({ st: AH._.expState(), log: AH.S.log.filter(l => l.type === 'done_blocked').map(l => l.value + ' ' + l.detail), t: AH.video.currentTime }));
+  check('空の区間があると完了できない（知らせを出し、操作ログに done_blocked を残し、最初の空の区間へ移る）',
+    blk.st === 'running' && same(blk.log, ['2 bins 1,2']) && Math.abs(blk.t - 5.5) < 0.1 && dialogs.slice(nd0).some(m => m.includes('値を入れていない区間が 2 つ')),
+    JSON.stringify({ blk, d: dialogs.slice(nd0) }));
+  await p.evaluate(() => { AH.setCell('v', 1, 4); AH.setCell('a', 1, 6); AH.setCell('a', 2, 8); });
   const red0 = await evalState();
-  await p.click('#expDoneBtn');
+  await clickDone(p);
   await p.waitForFunction(() => AH._.expState() === 'finished');
   await p.waitForTimeout(500);
   const z0 = JSON.parse((await zip('P04_t01_a_excel.zip'))['P04_t01_a_excel_session.json'] || '{}');
@@ -410,7 +418,7 @@ const BAD = makeFolder('exp_bad', {
   await p.click('#expStart');
   await p.evaluate(() => AH.setCell('v', 1, 5));
   await p.waitForTimeout(300);
-  await p.click('#expDoneBtn');
+  await clickDone(p);
   await p.waitForFunction(() => AH._.expState() === 'finished');
   await p.waitForTimeout(500);
   const zr1 = await zip('P04_t01_a_excel_redo1.zip');
@@ -464,7 +472,7 @@ const BAD = makeFolder('exp_bad', {
   await p.click('#expRedoEmpty');
   await p.waitForFunction(() => AH._.expState() === 'ready');
   await p.click('#expStart');
-  await p.click('#expDoneBtn');
+  await clickDone(p);
   await p.waitForFunction(() => AH._.expState() === 'finished');
   check('やり直した試行の後に終えていない試行が無ければ、「次へ」を出さずに終わりの案内を出す（最後の試行でなければ finalSurvey も出さない）',
     !(await vis('#expNext')) && (await vis('#expSum')) && !(await p.$('.expSurvey')), await p.$eval('#expCard', c => c.textContent));
@@ -494,7 +502,7 @@ const BAD = makeFolder('exp_bad', {
   await p.evaluate(() => { AH.setCell('v', 0, 7); AH._.autosave(); });
   const pr1 = await p.evaluate(() => ({ key: AH.S.meta.save_key, n: AH.nSec(), saved: localStorage.getItem('ahann4:custom:P07:prac1') != null }));
   check('1 つ目の練習（1秒固定）：自動保存のキーは試行の番号（prac1）', pr1.key === 'prac1' && pr1.n === 12 && pr1.saved, JSON.stringify(pr1));
-  await p.click('#expDoneBtn');
+  await clickDone(p);
   await p.waitForFunction(() => AH._.expState() === 'done');
   await p.click('#expNext');
   await p.waitForFunction(() => AH._.expState() === 'ready' && AH.S.meta.save_key === 'prac2');
@@ -572,7 +580,7 @@ const BAD = makeFolder('exp_bad', {
   await p.waitForFunction(() => AH._.expState() === 'running');
   const rs2 = await p.evaluate(() => ({ n: AH.nSec(), s0: AH.binStart(0), restore: AH.S.log.some(l => l.type === 'restore'), key: localStorage.getItem('ahann4:excel:R01:rec1') != null }));
   check('同じ録画を選ぶと、自動保存（キーは試行の番号）から合わせた区間のまま再開する', rs2.restore && rs2.n === 5 && Math.abs(rs2.s0 - 2) < 0.02 && rs2.key, JSON.stringify(rs2));
-  await p.click('#expDoneBtn');
+  await clickDone(p);
   await p.waitForFunction(() => AH._.expState() === 'done');
   await p.waitForTimeout(500);
   const zr = await zip('R01_t01_take_excel.zip');

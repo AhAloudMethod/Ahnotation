@@ -4,7 +4,7 @@
 const { chromium } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
-const { URL, VID, BROWSER, out } = require('./_env');
+const { URL, VID, BROWSER, out, clickDone } = require('./_env');
 const EC = require('../core/exp-check.js');
 const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`);
 
@@ -58,7 +58,7 @@ fs.writeFileSync(path.join(DIR, 'setup.json'), JSON.stringify(setup));
     check('区間の範囲は変えない（2〜10 秒，8 区間）', await p.evaluate(() => AH.nSec() === 8 && AH.binStart(0) === 2 && Math.abs(AH._.rangeEnd() - 10) < 1e-6));
     // 次の試行（labelZero の無い b.mp4）へ進む
     await p.click('#expStart'); await p.waitForTimeout(200);
-    await p.click('#expDoneBtn'); await p.waitForSelector('#expNext', { state: 'visible' });
+    await clickDone(p); await p.waitForSelector('#expNext', { state: 'visible' });
     await p.click('#expNext');
     await p.waitForFunction(() => AH.S.meta.video_file === 'b.mp4' && AH.nSec() > 0); await p.waitForTimeout(200);
     const l2 = await labels(p);
