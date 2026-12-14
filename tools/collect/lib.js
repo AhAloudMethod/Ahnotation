@@ -57,7 +57,8 @@ function readTrialZip(file) {
     method: m.mode || '',
     video: m.video_file || '',
     redo: (ex.redo && ex.redo.n) || 0,
-    partial: !!ex.partial,
+    // 途中で抜けて再開し，完了した試行は，古い版では partial が残る．完了の要約（task.partial === 0 と end_iso）があれば完了とみなす
+    partial: !!ex.partial && !(ex.task && ex.task.partial === 0 && ex.end_iso),
     startIso: ex.start_iso || null,
     endIso: ex.end_iso || null,
     record: r && r.file ? {

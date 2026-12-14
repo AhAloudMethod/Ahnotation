@@ -1,6 +1,7 @@
 // 区間内で変化（core/curve.js）の拡大の入力欄：変化の区間を 1 つ、1 軸だけ評価グラフの欄の上下いっぱいに出して、なぞって入れる（動画は隠さない）。
 // 評価グラフの欄は低いので、区間の中の細かい動きを入れやすくするためのもの。入れ方（描く・テンプレート）は評価グラフと同じ。
-// 開く：「なぞって評価する」で変化の区間にしたとき、パネルの「拡大」（F キー）。閉じる：「閉じる」・Esc。R・「区間を再生」で区間を始めから終わりまで再生する
+// 開く：「なぞって評価する」で変化の区間にしたとき、パネルの「拡大」（F キー）。閉じる：「閉じる」・Esc。R・「区間を再生」で区間を始めから終わりまで再生する。
+// 数字キーは表示中の軸のセルに打つ（その軸は一定の値の普通のセルになり、表示をまだ変化の区間の軸に切り替える）
 (() => {
   const _ = AH._;
   const { FPS, S, video, binStart, nSec, r2, clamp, snapshot, pushUndo, addLog, wall, css } = _;
@@ -42,9 +43,20 @@
       if (!z) return;
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
       else if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !_.reviewing()) { e.preventDefault(); e.stopPropagation(); playSec(); }
+      else if (digit(e)) { e.preventDefault(); e.stopPropagation(); }
     }, true);
   }
 
+  // 数字キー：表示中の軸の変化の区間のセル（Excel の表）に打つ。打つとその軸は普通のセルになる（core/curve.js の setConst）。
+  // セルに移って打つので、小数の 2 桁目からはセルにそのまま入る。セルなど入力欄で打っているときは何もしない
+  function digit(e) {
+    const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code), a = document.activeElement;
+    if (!m || e.ctrlKey || e.metaKey || e.altKey || _.reviewing() || !_.curveIsCurve(z.ax, z.s) || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return false;
+    const inp = document.querySelector(`table.xl input[data-ax="${z.ax}"][data-s="${z.s}"]`);
+    if (!inp || inp.readOnly) return false;
+    inp.focus(); inp.value = m[1]; inp.dispatchEvent(new Event('input'));
+    return true;
+  }
   // 軸の切り替えのボタンと、パネルの入れ方・形・発声なしのボタンの写し（押すとパネルのボタンを押したのと同じ）
   function fillBar() {
     axBtns.innerHTML = '';
@@ -131,10 +143,12 @@
   function draw() {
     if (!z) return;
     if (!axes().some(a => _.curveIsCurve(a, z.s)) || z.s >= nSec()) { close(); return; }   // 一定に戻した・区切りが消えたなど
+    // 表示中の軸を数字で普通のセルにしたときは、まだ変化の区間の軸に切り替える
+    if (!_.curveIsCurve(z.ax, z.s)) { const o = axes().find(a => _.curveIsCurve(a, z.s)); z.ax = lastAx = o; addLog('curve_zoom', { axis: o, value: 'axis', detail: 'bin ' + z.s + ' auto' }); }
     if (!g) return;
     const G = geom(), { w, h, b0, b1, y0, y1, xOf, yOf } = G, ax = z.ax, L = _.ax(ax), col = css(ax === 'v' ? '--axv' : '--axa');
     head.textContent = '対象：' + _.secLabel(z.s) + '　' + L.name + (_.curveIsCurve(ax, z.s) ? '' : '（この軸は普通のセル）');
-    for (const b of axBtns.children) b.classList.toggle('on', b.dataset.ax === ax);
+    for (const b of axBtns.children) { b.classList.toggle('on', b.dataset.ax === ax); b.disabled = !_.curveIsCurve(b.dataset.ax, z.s); }   // 普通のセルにした軸は選べない
     for (const b of proxies.children) b.classList.toggle('on', b._src.classList.contains('on'));
     g.clearRect(0, 0, w, h);
     g.font = '11px system-ui, sans-serif';

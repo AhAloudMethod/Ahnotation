@@ -75,6 +75,18 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
   await p.setInputFiles('#file', VID); await p.waitForFunction(() => AH.S.meta.duration > 0); await p.waitForTimeout(300);
   check('グラフを開いているときは出さない', !(await vis()));
 
+  // グラフを開いているときは、グラフ下端の目盛り帯をシークバーに見せる：再生した所までは --head、その先は --line のトラック
+  await p.evaluate(() => { AH._.video.currentTime = AH.S.meta.duration * 0.5; }); await p.waitForTimeout(400);
+  const tlPx = f => p.evaluate(f => {
+    const c = document.getElementById('tl'), d = window.devicePixelRatio || 1, x = 44 + (c.clientWidth - 52) * f, y = c.clientHeight - 28 + 9;
+    return Array.from(c.getContext('2d').getImageData(Math.round(x * d), Math.round(y * d), 1, 1).data.slice(0, 3)).join(',');
+  }, f);
+  const tc = await p.evaluate(() => { const c = getComputedStyle(document.body); return { head: c.getPropertyValue('--head').trim(), line: c.getPropertyValue('--line').trim() }; });
+  check('目盛り帯の再生した所は塗る', await tlPx(0.25) === hex(tc.head), await tlPx(0.25));
+  check('目盛り帯のこの先はトラックの色', await tlPx(0.75) === hex(tc.line), await tlPx(0.75));
+  const tb = await p.locator('#tl').boundingBox();
+  await p.screenshot({ path: out('seekbar_ruler.png'), clip: { x: tb.x, y: tb.y + tb.height - 40, width: tb.width, height: 40 } });
+
   console.log('ERRORS:', errs.length ? errs.join(' | ') : 'none');
   await browser.close();
 })();

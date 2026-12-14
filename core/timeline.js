@@ -4,6 +4,7 @@
   const { FPS, $, video, tl, tctx, S, model, isInt, wall, r2, clamp, addLog, snapshot, pushUndo, css, fmt, RG, nSec, binStart, rangeEnd, binAt, inRange, valueIn, endStroke, writeMode } = _;
   // ---------- タイムライン（シーク＋直接編集） ----------
   const PAD_L = 44, PAD_R = 8, RULER = 28;   // 下端 RULER px はシーク用の目盛り帯（狭いとグラフの編集と押し間違えるので広めにとる）
+  const SEEK_Y = 9;   // 目盛り帯の上端からシークバーのトラックの中心まで（px）。秒の文字はその下に書く
   // 表示している時間の範囲（Ctrl+ホイールで拡大・縮小、Shift+ホイールと横スワイプで横にスクロール）。null は動画全体
   let view = null;
   const MIN_SPAN = 1;   // 拡大の上限：表示の幅（秒）
@@ -32,6 +33,10 @@
   // 目盛りの間隔（秒）：隣の目盛りと 60 px 以上離れる最小の間隔
   const TICKS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
   const tickStep = G => { const pps = (G.w - PAD_L - PAD_R) / (G.t1 - G.t0 || 1); return TICKS.find(s => s * pps >= 60) || TICKS[TICKS.length - 1]; };
+
+  // 小数の Excel のセルで打ちかけの値（{ ax, s, v }。v が null なら空欄）。確定（change）までは区間の値を変えないが、グラフには今打っている値を出す
+  let cellDraft = null;
+  const setCellDraft = d => { cellDraft = d; drawTimeline(); };
 
   function drawTimeline() {
     const g = tctx, G = geom(), { w, h, D, xOf } = G;
@@ -64,14 +69,18 @@
         g.strokeStyle = css('--ink'); g.lineWidth = 2; g.setLineDash([5, 3]); g.strokeRect(x0 + 1, 3, Math.max(2, x1 - x0 - 2), h - RULER - 5); g.setLineDash([]);
       }
       g.fillStyle = css('--bg'); g.fillRect(PAD_L, h - RULER, w - PAD_L - PAD_R, RULER);
+      // 目盛りの帯はシークバーに見せる：動画全体のトラックと、再生した所までの塗り（つまみは再生位置の線と一緒に描く）
+      const ty = h - RULER + SEEK_Y;
+      g.fillStyle = css('--line'); g.beginPath(); g.roundRect(xOf(0), ty - 3, xOf(D) - xOf(0), 6, 3); g.fill();
+      g.fillStyle = css('--head'); g.beginPath(); g.roundRect(xOf(0), ty - 3, Math.max(0, xOf(_.seekTarget()) - xOf(0)), 6, 3); g.fill();
       g.fillStyle = css('--muted');
       const step = tickStep(G), dec = step < 1 ? 1 : 0;
-      for (let k = Math.ceil(G.t0 / step - 1e-9); k * step <= G.t1 + 1e-9; k++) g.fillText((k * step).toFixed(dec) + 's', xOf(k * step) + 2, h - 9);
+      for (let k = Math.ceil(G.t0 / step - 1e-9); k * step <= G.t1 + 1e-9; k++) g.fillText((k * step).toFixed(dec) + 's', xOf(k * step) + 2, h - 3);
       // 拡大しているときは倍率を目盛りの帯の右端に出す
       if (G.t1 - G.t0 < D - 1e-6) {
         const s = '×' + (D / (G.t1 - G.t0)).toFixed(1), tw = g.measureText(s).width;
         g.fillStyle = css('--bg'); g.fillRect(w - PAD_R - tw - 8, h - RULER + 4, tw + 8, RULER - 6);
-        g.fillStyle = css('--ink'); g.fillText(s, w - PAD_R - tw - 4, h - 9);
+        g.fillStyle = css('--ink'); g.fillText(s, w - PAD_R - tw - 4, h - 3);
       }
       g.restore();
     }
@@ -103,7 +112,8 @@
       } else if (model() === 'table') {
         const c = S.data.cells[L.ax];
         for (let s = 0; s < nSec(); s++) {
-          const cv = _.M.graphCell ? _.M.graphCell(L.ax, s) : c[s];   // 方式が区間の値を別に持つとき（PANAS の合計）
+          const cv = cellDraft && cellDraft.ax === L.ax && cellDraft.s === s ? cellDraft.v   // 打ちかけのセル
+            : _.M.graphCell ? _.M.graphCell(L.ax, s) : c[s];   // 方式が区間の値を別に持つとき（PANAS の合計）
           if (cv == null) continue;
           if (_.curveIsCurve(L.ax, s)) { drawCurveSec(g, L, s, xOf, D); continue; }   // 変化の区間（core/curve.js）は系列の線
           const x0 = xOf(binStart(s)) + 1, bw = xOf(Math.min(_.binEnd(s), D)) - xOf(binStart(s)) - 2;
@@ -130,9 +140,15 @@
         g.fillRect(xOf(_.stroke.t0), 2, Math.max(1, xOf(_.stroke.lastT) - xOf(_.stroke.t0)), h - RULER - 2); g.globalAlpha = 1;
       }
       const x = xOf(_.seekTarget());   // シークの途中は向かっている位置（core/video.js）
-      g.strokeStyle = _.stroke ? css('--pen') : css('--head'); g.lineWidth = 1.5;
+      const hc = _.stroke ? css('--pen') : css('--head');
+      g.strokeStyle = hc; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(x, 2); g.lineTo(x, h); g.stroke();
       g.restore();
+      // シークバーのつまみ（帯の左右の端でも欠けないよう、クリップの外で描く）
+      if (x >= PAD_L - 1 && x <= w - PAD_R + 1) {
+        g.fillStyle = hc; g.beginPath(); g.arc(x, h - RULER + SEEK_Y, 7, 0, 7); g.fill();
+        g.strokeStyle = css('--bg'); g.lineWidth = 2; g.stroke();
+      }
     }
   }
 
@@ -375,5 +391,5 @@
   // C キー（core/keys.js と Excel のセル）：今表示しているフレームの始まりで区切る。右クリックで区切れるときだけ効く
   const cutNow = () => { if (!cutsEditable()) return false; _.addCut(_.nowT()); return true; };
 
-  Object.assign(_, { refresh, cutNow, tlView, tlViewReset });
+  Object.assign(_, { refresh, cutNow, cutsEditable, tlView, tlViewReset, setCellDraft });
 })();

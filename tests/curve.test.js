@@ -35,7 +35,7 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
   // なぞって評価する。開いた拡大の入力欄（core/curve-zoom.js）は閉じて、評価グラフで入れる
   const mark = async (p, t) => { await at(p, t); await p.click('.curveBox .mark'); await p.waitForTimeout(100); await p.evaluate(() => AH._.curveZoomClose()); };
 
-  // ---- 1. 普通のセルは今までの Excel。変化にした区間だけ表示だけのセルになり、グラフで描くのはその区間の中だけ
+  // ---- 1. 普通のセルは今までの Excel。変化にした区間だけ始め→終わりと形を出すセルになり、グラフで描くのはその区間の中だけ
   {
     const p = await open();
     await p.click('input[data-ax=v][data-s="1"]'); await p.keyboard.type('6');
@@ -56,10 +56,14 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.click('table.xl td.cv[data-ax=v][data-s="1"]'); await p.waitForTimeout(100);
     check('変化の区間のセルをクリックするとその区間の始めへ移る', await p.evaluate(() => AH.curSec() === 1));
     await p.click('input[data-ax=v][data-s="0"]'); await p.keyboard.press('Tab');
-    check('Tab の移動は変化の区間のセルを飛ばす', await p.evaluate(() => document.activeElement.dataset.ax + document.activeElement.dataset.s) === 'v2');
+    check('Tab の移動は変化の区間のセルにも止まる', await p.evaluate(() => document.activeElement.dataset.ax + document.activeElement.dataset.s) === 'v1');
     await p.keyboard.press('Escape'); await p.evaluate(() => document.activeElement.blur());
     await at(p, 1.5); await p.keyboard.press('Digit3'); await p.waitForTimeout(100);
-    check('変化の区間では数字キーでセルの値にしない', (await cells(p, 'v'))[1] === '~6');
+    const d3 = [(await cells(p, 'v'))[1], (await cells(p, 'a'))[1]];
+    check('変化の区間でセルの外の数字キーを押すと、最後に入れていた行（快度）だけ打った値の普通のセルになり、覚醒度は変化の区間のまま', d3[0] === '3' && d3[1] === '~5' && await p.evaluate(() => AH.S.data.cells.v[1] === 3 && AH.S.data.cells.a[1] === 'curve'), JSON.stringify(d3));
+    await p.keyboard.press('Escape'); await p.evaluate(() => document.activeElement.blur());
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(100);
+    check('数字で普通のセルにしたのも Ctrl+Z の 1 回で変化の区間に戻る', (await cells(p, 'v'))[1] === '~6', JSON.stringify((await cells(p, 'v')).slice(0, 3)));
     // 一定に戻す：区間の平均を丸めた値の普通のセルに戻る
     await drag(p, g('v', 1.01, 2), g('v', 1.99, 2), 6);
     await at(p, 1.5); await p.click('.curveBox .mark'); await p.waitForTimeout(100);
@@ -315,6 +319,54 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await mark(p, 2.5);
     const r = await p.evaluate(s => ({ zero: AH.curveIsZero(s, ['v', 'a']), v: [2.04, 2.5, 2.99].map(t => AH.valueAt('v', t)) }), s);
     check('丸めで前にずれる区切りの区間でも、発声なしを戻してから変化の区間にすると一定の線（5）になり、発声なしにならない', !r.zero && r.v.every(x => x === 5), JSON.stringify(r));
+    await p.close();
+  }
+
+  // ---- 9. 変化の区間のセルに数字を打つ：その軸だけ普通のセルになる（快度はなぞって、覚醒度は一定）。0 は両軸 0。小数の 2 桁。拡大の入力欄の数字キー
+  {
+    const p = await open();
+    await p.click('input[data-ax=v][data-s="2"]'); await p.keyboard.type('6'); await p.evaluate(() => document.activeElement.blur());
+    await mark(p, 2.5);
+    const g = await graph(p);
+    await drag(p, g('v', 2.02, 8), g('v', 2.98, 2), 12);
+    const drawn = (await cells(p, 'v'))[2];
+    await p.click('table.xl td.cv[data-ax=a][data-s="2"] input'); await p.keyboard.type('4'); await p.waitForTimeout(100);
+    const c1 = [(await cells(p, 'v'))[2], (await cells(p, 'a'))[2]];
+    const lg = await p.evaluate(() => AH.S.log.slice(-10).map(l => l.type + ':' + l.axis + ':' + l.value + ':' + l.detail));
+    check('覚醒度の変化の区間のセルに 4 を打つと、覚醒度だけ 4 の普通のセルになり、快度は描いた曲線のまま',
+      /描$/.test(drawn) && c1[0] === drawn && c1[1] === '4' && await p.evaluate(() => AH.S.data.cells.a[2] === 4), JSON.stringify({ drawn, c1 }));
+    check('操作ログに curve_mark（off・by=digit）と cell_input（prev=curve）を残す', lg.some(x => /^curve_mark:a:off:bin 2 by=digit$/.test(x)) && lg.some(x => /^cell_input:a:4:bin 2 .* prev=curve$/.test(x)), JSON.stringify(lg));
+    check('打ったあとは同じ軸・区間の普通の入力欄にフォーカスが残る', await p.evaluate(() => document.activeElement.tagName === 'INPUT' && document.activeElement.dataset.ax === 'a' && document.activeElement.dataset.s === '2'));
+    await p.keyboard.press('Escape'); await p.evaluate(() => document.activeElement.blur());
+    // 値を変えずに変化の区間にすれば、取っておいた線（一定の 5）に戻る
+    await p.evaluate(() => AH.curveMark(2, ['a']));
+    check('値を変えずに覚醒度を変化の区間に戻すと、取っておいた線に戻る', (await cells(p, 'a'))[2] === '~5' && await p.evaluate(() => AH.valueAt('a', 2.5) === 5));
+    // 0：両軸とも 0 の普通のセル
+    await p.click('table.xl td.cv[data-ax=a][data-s="2"] input'); await p.keyboard.type('0'); await p.waitForTimeout(100);
+    check('変化の区間のセルに 0 を打つと、両軸とも 0（発声なし）の普通のセルになる', await p.evaluate(() => AH.S.data.cells.v[2] === 0 && AH.S.data.cells.a[2] === 0), JSON.stringify([(await cells(p, 'v'))[2], (await cells(p, 'a'))[2]]));
+    await p.keyboard.press('Escape'); await p.evaluate(() => document.activeElement.blur());
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(100);
+    check('0 も Ctrl+Z の 1 回で戻る', (await cells(p, 'v'))[2] === drawn && (await cells(p, 'a'))[2] === '~5');
+    // 拡大の入力欄：表示中の軸（覚醒度）に数字キー → 覚醒度は普通のセル、表示は快度に切り替わる
+    await p.evaluate(() => { AH._.curveZoomOpen(2, 'a'); });
+    await p.keyboard.press('Digit7'); await p.waitForTimeout(100);
+    const z1 = await p.evaluate(() => ({ st: AH._.curveZoomState(), a: AH.S.data.cells.a[2], dis: [...document.querySelectorAll('#curveZoom .czAxes button')].map(b => b.disabled) }));
+    check('拡大の入力欄で数字キーを押すと、表示中の軸だけその値の普通のセルになり、表示は快度に切り替わる（覚醒度のボタンは押せない）',
+      z1.a === 7 && z1.st && z1.st.ax === 'v' && JSON.stringify(z1.dis) === '[false,true]', JSON.stringify(z1));
+    await p.keyboard.press('Escape'); await p.evaluate(() => document.activeElement.blur());
+    await p.evaluate(() => { AH._.curveZoomOpen(2, 'v'); });
+    await p.keyboard.press('Digit5'); await p.waitForTimeout(100);
+    check('両軸とも普通のセルになると拡大の入力欄を閉じる', await p.evaluate(() => !AH._.curveZoomState() && AH.S.data.cells.v[2] === 5));
+    await p.close();
+  }
+  {
+    const p = await open({ values: 'real' });
+    await mark(p, 2.5);
+    await p.click('table.xl td.cv[data-ax=v][data-s="2"] input'); await p.keyboard.type('53'); await p.waitForTimeout(100);
+    const v = await p.evaluate(() => AH.S.data.cells.v[2]);
+    await p.keyboard.press('Escape'); await p.evaluate(() => document.activeElement.blur());
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(100);
+    check('小数のとき、変化の区間のセルに 5・3 と打つと 5.3 の普通のセルになり、Ctrl+Z の 1 回で変化の区間に戻る', v === 5.3 && await p.evaluate(() => AH.S.data.cells.v[2] === 'curve'), JSON.stringify({ v }));
     await p.close();
   }
 

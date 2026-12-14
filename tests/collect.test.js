@@ -38,7 +38,7 @@ function makeDeflateZip(files) {
 // Ahnotation の実験モードが書き出す試行の zip を作り，パスを返す．
 // o：{ pid, exp, trial（0 始まり）, practice, condition, method, video, redo, partial, start, end（ISO 文字列）,
 //      record（{ file, size, last_modified, ref_video, ref_video_size, ref_video_last_modified } か null）,
-//      csvs（{ 'bins.csv': 本文 }）, trials（要約の本文．省けば作らない）, deflate, name（ファイル名を変える）, mtime（zip の更新日時 ms）}
+//      task（meta.experiment.task）, csvs（{ 'bins.csv': 本文 }）, trials（要約の本文．省けば作らない）, deflate, name（ファイル名を変える）, mtime（zip の更新日時 ms）}
 function makeTrialZip(dir, o) {
   const pid = o.pid || 'P01', exp = o.exp || 'exp3', method = o.method != null ? o.method : 'custom';
   const video = o.video || (o.record && o.record.file) || 'a.mp4';
@@ -48,6 +48,7 @@ function makeTrialZip(dir, o) {
   if (o.record) ex.record = o.record;
   if (o.redo) ex.redo = { n: o.redo };
   if (o.partial) ex.partial = true;
+  if (o.task) ex.task = o.task;
   const files = Object.entries(o.csvs || { 'bins.csv': 'sec,valence\r\n0,1\r\n' }).map(([suf, text]) => ({ name: `${base}_${suf}`, data: text }));
   if (o.trials) files.push({ name: `${pid}_${exp}_trials.csv`, data: o.trials });
   files.push({ name: `${base}_session.json`, data: JSON.stringify({ meta: { mode: method, participant: pid, video_file: video, experiment: ex }, data: {}, log: [] }) });
@@ -92,6 +93,8 @@ function makeFile(file, size, mtime) {
   check('CSV の種類を接尾辞で分ける', t.csvs.map(c => c.suffix).sort().join() === 'bins.csv,trials.csv', t.csvs.map(c => c.suffix).join());
   const r2 = readTrialZip(makeTrialZip(d, { pid: 'P02', trial: 0, practice: true, redo: 2, partial: true, record: { file: 'x.mkv', size: 1 }, start: 's', end: 'e' }));
   check('練習・やり直しの回数・途中終了と，更新日時の無い古い record を読む', r2.practice && r2.redo === 2 && r2.partial && r2.record.lastModified === null && r2.record.refVideo === null, JSON.stringify(r2.record));
+  const r3 = readTrialZip(makeTrialZip(d, { pid: 'P03', trial: 0, partial: true, task: { partial: 0 }, start: 's', end: 'e', name: 'P03_resumed.zip' }));
+  check('途中で抜けて再開し，完了した試行（古い版で partial が残る）は完了とみなす', r3.partial === false, JSON.stringify(r3.name));
   const plain = path.join(d, 'plain.zip'); fs.writeFileSync(plain, Buffer.from(makeZip([{ name: 'x_session.json', data: JSON.stringify({ meta: { mode: 'excel' } }) }])));
   check('実験モードでない zip は null', readTrialZip(plain) === null);
   const broken = path.join(d, 'broken.zip'); fs.writeFileSync(broken, 'abc');

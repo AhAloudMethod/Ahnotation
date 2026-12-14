@@ -557,7 +557,7 @@ try { var t = localStorage.getItem('manual-theme'); if (t === 'light' || t === '
       <h3>表での見え方と戻し方</h3>
       <ul class="clean">
         <li>変化の区間のセルには、「3→7 直」のように始めの値→終わりの値と形が出る（直＝直線、前＝前半で変化、後＝後半で変化、描＝自分で描いた）。</li>
-        <li>変化の区間のセルには数を打てない。値はグラフで直す。</li>
+        <li>変化の区間のセルに数を打つと、その軸だけ普通のセルに戻り、打った値になる。たとえば快度は変化を入れたまま、覚醒度のセルに 4 を打てば、覚醒度だけ一定の 4 になる。拡大の入力欄で数字キーを押しても、表示している軸に同じように入る。</li>
         <li>もう一度「なぞって評価する」を押すと、普通のセルに戻る。値は区間の平均になる。</li>
         <li>変化の区間を声なしにするときは「発声なし」を押す。もう一度押すと空欄に戻る。</li>
       </ul>
@@ -579,9 +579,9 @@ try { var t = localStorage.getItem('manual-theme'); if (t === 'light' || t === '
       </ol>
 
       <figure>
-        <img class="img-light" src="img/manual/review.png" alt="視聴中の画面の上部。「視聴中」のボタンが光り、画面の上端に「視聴中（値は変えられません）」と出る" width="1600" loading="lazy">
-        <img class="img-dark" src="img/manual/dark/review.png" alt="視聴中の画面の上部。「視聴中」のボタンが光り、画面の上端に「視聴中（値は変えられません）」と出る" width="1600" loading="lazy">
-        <figcaption>図 9　視聴の間。ボタンが「視聴中」に変わり、画面の上端に「視聴中（値は変えられません）」と出る。</figcaption>
+        <img class="img-light" src="img/manual/review.png" alt="視聴中の画面全体。「視聴中」のボタンが光り、画面が太い枠で囲まれ、上端に「視聴中：値は変えられません（V で評価に戻る）」と出る。右の欄と表は薄い灰色になり、右の欄に「視聴中は入力できません」と出る" width="1600" loading="lazy">
+        <img class="img-dark" src="img/manual/dark/review.png" alt="視聴中の画面全体。「視聴中」のボタンが光り、画面が太い枠で囲まれ、上端に「視聴中：値は変えられません（V で評価に戻る）」と出る。右の欄と表は薄い灰色になり、右の欄に「視聴中は入力できません」と出る" width="1600" loading="lazy">
+        <figcaption>図 9　視聴の間。ボタンが「視聴中」に変わり、画面が太い枠で囲まれて、上端に「視聴中：値は変えられません（V で評価に戻る）」と出る。入力の欄は薄い灰色になり、右の欄に「視聴中は入力できません」と出る。</figcaption>
       </figure>
       <figure>
         <img class="img-light" src="img/manual/done.png" alt="「完了しました。」の文と「次へ」ボタンが出た画面" width="688" loading="lazy">
@@ -661,7 +661,7 @@ try { var t = localStorage.getItem('manual-theme'); if (t === 'light' || t === '
           <ul class="clean">
             <li>1〜9（声なしは 0）の外の数を打った。</li>
             <li>そのセルが変化の区間である（「3→7 直」のような表示）。値は評価グラフで直す。</li>
-            <li>「視聴」の途中である。画面の上端に「視聴中（値は変えられません）」と出ていれば、もう一度「視聴」を押して戻る。</li>
+            <li>「視聴」の途中である。画面の上端に「視聴中：値は変えられません」と出ていれば、もう一度「視聴中」のボタンか V を押して戻る。</li>
           </ul>
         </div>
       </details>

@@ -89,6 +89,8 @@
     const prog = loadProg(X.pid), done = prog.done || {}; done[i] = { ...(done[i] || {}), ...row };
     writeProg({ ...prog, done });
   }
+  // まだ終えていない試行：始めていない・途中で抜けた・画面の中のアンケートに答える前（survey_pending。complete が立て、答えて書き出すか抜けると消す）
+  const unfinished = row => !row || !!row.partial || !!row.survey_pending;
   const loadRec = i => (loadProg(X.pid).rec || {})[i] || null;
   function saveRec(i, rec) {
     const prog = loadProg(X.pid);
@@ -132,8 +134,9 @@
       <p class="muted">実験中は ${_.mod('Ctrl')}+Shift+E で実験モードを抜けます。結果は試行ごとに 1 つの zip としてダウンロード先に書き出し、ブラウザにも残します。</p>`);
     const fill = () => {
       const pid = $('expPid').value, done = loadProgress(pid), ts = cfg.participants[pid];
-      const first = ts.findIndex((_t, k) => !done[k] || done[k].partial);
-      $('expFrom').innerHTML = ts.map((t, k) => `<option value="${k}">${esc(trialName(t, k))}${done[k] ? (done[k].partial ? '（途中）' : '（済）') : ''}</option>`).join('');
+      const first = ts.findIndex((_t, k) => unfinished(done[k]));
+      const mark = d => (!d ? '' : d.partial ? '（途中）' : d.survey_pending ? '（アンケート待ち）' : '（済）');
+      $('expFrom').innerHTML = ts.map((t, k) => `<option value="${k}">${esc(trialName(t, k))}${mark(done[k])}</option>`).join('');
       $('expFrom').value = String(first < 0 ? 0 : first);
       listZips(pid);
     };
@@ -143,7 +146,7 @@
     // 終えた試行（（済））を選んだら、やり直し方を選ばせる（取り違えの確認も兼ねる）
     $('expGo').addEventListener('click', () => {
       const pid = $('expPid').value, k = +$('expFrom').value, row = loadProgress(pid)[k];
-      if (row && !row.partial) askRedo(pid, k, row); else enter(pid, k);
+      if (unfinished(row)) enter(pid, k); else askRedo(pid, k, row);
     });
     $('expRedoBtn').addEventListener('click', () => pickRedo($('expPid').value, null));
   }
@@ -248,6 +251,7 @@
       await new Promise(r => setTimeout(r, 800));   // ダウンロードが始まるのを待ってから読み込み直す
     } else if (X.surveyPending && video.src && S.meta.video_file) {
       // 画面の中のアンケートに答える前に抜ける：評価は完了しているので、回答の無い zip を書き出しておく
+      saveProgress(X.i, { survey_pending: 0 });
       await saveZip(false);
       await new Promise(r => setTimeout(r, 800));
     } else if (video.src && S.meta.video_file) { endStroke('exp_exit'); _.autosave(); }
@@ -339,7 +343,7 @@
     if (t.record) { setState('pick'); return; }
     if (trialKey(t, i)) S.meta.save_key = trialKey(t, i);
     setState('loading');
-    _.openVideoFile(X.get(t.video), () => loaded(i));
+    _.openVideoFile(X.get(t.video), () => loaded(i), msg => setState('error', msg, `動画を再生できる形式（H.264 の mp4 など）にして置き直してから、${_.mod('Ctrl')}+Shift+E で抜けて実験フォルダを開き直してください。`));
   }
   // 試行の進み：操作ログの最後の task_start・task_end・exp_redo で決める（やり直した試行は、前の回の task_start・task_end がログに残る）。
   // new（まだ始めていない）・redo（やり直しの開始の前）・running（開始の後）・ended（完了の後）
@@ -365,7 +369,9 @@
       S.meta.participant = X.pid; $('pid').value = X.pid;
     }
     const log = S.log, ph = phase(log);
-    const vs = (!t.record && X.cfg.videos && X.cfg.videos[t.video]) || {};
+    // アンケート待ちの試行で再開を断った（自動保存が無い）ときは、評価からやり直すので印を消す
+    if (ph === 'new' && (loadProgress(X.pid)[i] || {}).survey_pending) saveProgress(i, { survey_pending: 0 });
+    const vs =(!t.record && X.cfg.videos && X.cfg.videos[t.video]) || {};
     S.meta.ref = typeof vs.ref === 'number' ? vs.ref : null;   // 基準音声の時刻（setup.json。無ければ最初の声。core/ref.js）
     // 基準音声の動画：setup.json の refVideo。録画の試行は実験者が選んだ録画（同じ参加者の後の試行にも使う）。無ければ評価する動画の最初の声
     if (t.record) _.setRefVideo(X.refFile, 'record');
@@ -408,7 +414,15 @@
       logTrial(X.range);
     }
     const ps = passList(), pa = ps ? passAt(S.log) : null;
-    setState(ph === 'ended' ? (nextTrial(i) >= 0 ? 'done' : 'finished') : ph === 'running' ? (pa && pa.waiting ? 'pass' : 'running') : 'ready');
+    const st = ph === 'ended' ? (nextTrial(i) >= 0 ? 'done' : 'finished') : ph === 'running' ? (pa && pa.waiting ? 'pass' : 'running') : 'ready';
+    // 録画の試行を開始の後に再開したときは、続ける前に実験者が評価区間の終了を合わせ直せる覆いを出す
+    if (t.record && ph === 'running') { X.resumeTo = st; setState('resume'); return; }
+    setState(st);
+  }
+  function resume() {
+    if (!X || X.state !== 'resume') return;
+    const st = X.resumeTo || 'running'; X.resumeTo = null;
+    setState(st);
   }
   function logTrial(range) {
     const t = X.trials[X.i];
@@ -427,10 +441,11 @@
     X.file = f;
     S.meta.save_key = trialKey(X.trials[X.i], X.i);   // core/storage.js の自動保存のキー
     setState('loading');
-    _.openVideoFile(f, () => loaded(X.i));
+    _.openVideoFile(f, () => loaded(X.i), msg => { alert(`${msg}。別の録画を選んでください`); setState('pick'); });
   }
   // 区間合わせ：合わせている区間を評価グラフに 1 区間として出し、実験者用の帯を作り直す
   function showAlign(msg) {
+    if (X.align.endOnly) { showAlignEnd(msg); return; }
     const { start, end } = X.align;
     if (start < end) _.setRange({ edges: [start, end], start, target: end, count: 1, bin: X.range.bin || 1, label: X.range.label || 'countdown' });
     const f3 = x => x.toFixed(3);
@@ -467,6 +482,45 @@
     X.align = rec.start != null && rec.end != null ? { start: rec.start, end: rec.end } : { start: 0, end: S.meta.duration };
     addLog('exp_realign', { value: X.i + 1 });
     setState('align'); showAlign();
+  }
+  // 開始の後に再開したとき：評価区間の終了だけを合わせ直す（プレイの後の感情の変化も評価したいとき）。開始は動かさない。
+  // 区間の値は区間の番号のまま残し、延ばした部分は空の区間になる（core/range.js の changeEnd）。評価グラフは今の区間のまま出す
+  function realignEnd() {
+    if (!X || X.state !== 'resume') return;
+    if (!video.paused) video.pause();
+    const end = _.rangeEnd();
+    X.align = { endOnly: true, start: _.binStart(0), end, end0: end };
+    setState('align'); showAlign();
+  }
+  // 1秒固定は延ばした部分も 1 秒ごと、事前設定の区切りは区間の長さごと、自分で区切るときは 1 つの区間にする
+  const endStep = () => (_.M && _.M.cutsMode && _.M.cutsMode() === 'sec1' ? 1 : _.M && _.M.selfCuts && _.M.selfCuts() ? 0 : (_.RG().bin || 1));
+  function showAlignEnd(msg) {
+    const { start, end, end0 } = X.align, D = S.meta.duration, f3 = x => x.toFixed(3);
+    $('expAlign').innerHTML = `<b>評価区間の終了を合わせ直す（実験者）</b><span>${esc(X.file.name)}</span>`
+      + `<span>開始 ${f3(start)} 秒（固定）〜 終了 ${f3(end)} 秒（今は ${f3(end0)} 秒．動画 ${f3(D)} 秒）</span>`
+      + '<span>延ばした部分は空の区間になります。入れた値はそのまま残ります。</span>'
+      + '<span class="expBtns"><button id="expRecEnd" type="button">今の時間を終了にする</button><button id="expRecFit" type="button">動画の最後にする</button></span>'
+      + '<span class="expBtns"><button id="expRecBack" type="button">合わせ直さずに戻る</button><button id="expRecGo" type="button" class="expDone">参加者に渡す</button></span>'
+      + (msg ? `<span class="expMiss">${esc(msg)}</span>` : '');
+    const bind = (id, fn) => $(id).addEventListener('click', e => { e.currentTarget.blur(); fn(); });
+    bind('expRecEnd', () => { X.align.end = _.frameStart(video.currentTime); showAlign(); });
+    bind('expRecFit', () => { X.align.end = D; showAlign(); });
+    const back = () => { if (!video.paused) video.pause(); X.align = null; setState('resume'); };
+    bind('expRecBack', back);
+    bind('expRecGo', () => {
+      const a = X.align, end = Math.min(a.end, D);
+      if (!(end > a.start)) { showAlign('終了が開始より前です。合わせ直してください'); return; }
+      const lost = _.changeEnd(end, endStep(), true);
+      if (lost && !confirm(`終了を縮めると、区間の外に出る ${lost} 個の値が消えます。縮めますか？`)) return;
+      _.changeEnd(end, endStep());
+      const rec = S.meta.experiment.record || {}, to = +_.rangeEnd().toFixed(4);
+      addLog('exp_realign_end', { value: X.i + 1, detail: JSON.stringify({ from: a.end0, to, lost }) });
+      S.meta.experiment.record = { ...rec, end: to };
+      const prev = loadRec(X.i); if (prev) saveRec(X.i, { ...prev, end: to });
+      S.undo = []; S.redo = [];   // 参加者が Ctrl+Z で前の区間に戻さないように
+      _.autosave();
+      back();
+    });
   }
   // 録画の試行の基準音声の録画（null なら評価する録画の最初の声）。参加者ごとに進行に残し、中断の後に選び直す案内に使う
   function setRef(f) {
@@ -533,7 +587,8 @@
     const t = X.trials[X.i], ps = passList(), pass = ps ? `　${axName(ps[Math.min(passAt(S.log).n, ps.length - 1)])}（${Math.min(passAt(S.log).n, ps.length - 1) + 1} / ${ps.length}）` : '';
     return `${X.i + 1} / ${X.trials.length}${t.practice ? '　練習' : ''}${cond(t) ? '　' + cond(t) : ''}${pass}`;
   };
-  function setState(st, msg) {
+  // msg・fix：error のときの誤りと直し方（fix が無ければ setup.json を直す案内）
+  function setState(st, msg, fix) {
     X.state = st;
     document.body.classList.toggle('expWait', st !== 'running');
     document.body.classList.toggle('expAligning', st === 'align');
@@ -545,7 +600,7 @@
     $('expTimer').hidden = st !== 'running'; tickTimer();
     const head = `<p class="expProg">${esc(progText())}</p>`;
     if (st === 'loading') cover(head + '<p>読み込んでいます…</p>');
-    else if (st === 'error') cover(head + `<h2>この試行を始められません</h2>${errList([`${vidName(X.trials[X.i])}：${msg}`])}<p>実験者の方へ：setup.json（動画ごとの評価区間）を直してから、${_.mod('Ctrl')}+Shift+E で抜けて実験フォルダを開き直してください。</p>`);
+    else if (st === 'error') cover(head + `<h2>この試行を始められません</h2>${errList([`${vidName(X.trials[X.i])}：${msg}`])}<p>実験者の方へ：${fix ? esc(fix) : `setup.json（動画ごとの評価区間）を直してから、${_.mod('Ctrl')}+Shift+E で抜けて実験フォルダを開き直してください。`}</p>`);
     else if (st === 'pick') {
       const prev = loadRec(X.i), pref = loadProg(X.pid).refVideo;
       cover(head + '<h2>録画を選ぶ（実験者の方へ）</h2>'
@@ -571,6 +626,11 @@
         if (document.body.classList.contains('vwin')) _.closeVideoWindow(); else _.openVideoWindow();
         b.textContent = vwLabel();
       });
+    } else if (st === 'resume') {
+      cover(head + '<p>中断したところから続けます。準備ができたら「続ける」を押してください。</p><button id="expResume" type="button" class="expMain">続ける</button>'
+        + '<p class="expRealign"><button id="expRealignEnd" type="button">評価区間の終了を合わせ直す（実験者の方へ）</button></p>');
+      $('expResume').addEventListener('click', resume);   // 開始と同じく，フォーカスは置かない
+      $('expRealignEnd').addEventListener('click', e => { e.currentTarget.blur(); realignEnd(); });
     } else if (st === 'pass') {
       const cur = axName(ps[pn]), prev = axName(ps[pn - 1]);
       cover(head + `<h2>次は${esc(cur)}を評価します</h2><p>${esc(prev)}の評価は終わりました。同じ動画を最初から見ながら、今度は${esc(cur)}を評価します。</p>`
@@ -584,7 +644,7 @@
       const last = st === 'finished', sv = surveys(X.i, X.i + 1 >= X.trials.length), opened = new Set(), rows = [];
       const anyPage = sv.some(inPage), allPage = sv.length && sv.every(inPage);
       X.surveyPending = anyPage;
-      const next = last ? '<p>すべての試行が終わりました。ありがとうございました。</p><button id="expSum" type="button">要約をもう一度書き出す</button>'
+      const next = last ? '<p>すべての試行が終わりました。ありがとうございました。</p><div class="expEnd"><button id="expSum" type="button">要約をもう一度書き出す</button><button id="expExit" type="button">実験モードを終える</button></div>'
         : '<button id="expNext" type="button" class="expMain">次へ</button>';
       const many = sv.length > 1;
       const label = (s, k) => s.label || (inPage(s) ? (s.builtin ? _.survey.builtinLabel(s.builtin) : many ? `アンケート ${k + 1}` : 'アンケート') + ' に答える' : many ? `アンケート ${k + 1} を開く` : 'アンケートを開く');
@@ -595,7 +655,7 @@
       const finish = async () => {
         saveProgress(X.i, { survey_opened: opened.size });   // 完了の後なので、操作ログではなく要約に残す
         if (opened.size < sv.length) return;
-        if (anyPage) { await saveZip(false, { extra: rows }); X.surveyPending = false; }
+        if (anyPage) { await saveZip(false, { extra: rows }); X.surveyPending = false; saveProgress(X.i, { survey_pending: 0 }); }
         $('expAfter').hidden = false;
       };
       sv.forEach((s, k) => $('expSurvey' + (k ? k + 1 : '')).addEventListener('click', async e => {
@@ -613,7 +673,10 @@
           const m = $('expSurveyErr'); m.hidden = false; m.textContent = `アンケートを出せません（${err.message}）。実験者に知らせてください`;
         }
       }));
-      if (last) $('expSum').addEventListener('click', () => _.download(summaryName(), summaryCSV(), 'text/csv'));
+      if (last) {
+        $('expSum').addEventListener('click', () => _.download(summaryName(), summaryCSV(), 'text/csv'));
+        $('expExit').addEventListener('click', exit);   // Ctrl+Shift+E と同じく確認を出してから抜ける
+      }
       else $('expNext').addEventListener('click', () => startTrial(nextTrial(X.i)));
     } else cover('');
   }
@@ -621,7 +684,7 @@
   // やり直した試行の後は、終えた試行を飛ばす（「次へ」で終えた試行を空から始めない）
   function nextTrial(i) {
     const done = loadProgress(X.pid);
-    for (let k = i + 1; k < X.trials.length; k++) if (!done[k] || done[k].partial) return k;
+    for (let k = i + 1; k < X.trials.length; k++) if (unfinished(done[k])) return k;
     return -1;
   }
   // アンケートの一覧 [{ url, label } か { form, builtin, id, label }]：試行の survey（false なら無し）、なければ全体の survey（練習の試行には使わない）。
@@ -688,14 +751,16 @@
     endStroke(next ? 'pass_end' : 'task_end'); setArmed(false); pen.down = false;
     if (next) { nextPass(ps, pn); return; }
     S.meta.experiment.end_iso = new Date().toISOString();
+    delete S.meta.experiment.partial;   // 途中で抜けて（exit）再開した試行も、完了すれば途中のものではない
     addLog('task_end', { value: X.i + 1 });
     if (ps) S.meta.experiment.passes = passTimes(ps);
     const row = { ...summarize(), partial: 0, survey_opened: 0 };
     S.meta.experiment.task = row;
-    saveProgress(X.i, row);
     // 画面の中のアンケートがある試行は、回答を同じ zip に入れるため、ここではブラウザに残すだけにして書き出しは答えた後にする
-    // （ブラウザに残すのを待ってから出す。答え終えた後の書き出しより後に、回答の無い zip でブラウザの分を上書きしないように）
+    // （ブラウザに残すのを待ってから出す。答え終えた後の書き出しより後に、回答の無い zip でブラウザの分を上書きしないように）。
+    // 答える前に読み込み直したら、進行の survey_pending を見て自動保存からアンケートの画面に戻る（expResumable）
     const hold = surveys(X.i, X.i + 1 >= X.trials.length).some(inPage);
+    saveProgress(X.i, { ...row, survey_pending: hold ? 1 : 0 });
     if (hold) await saveZip(false, { hold });
     setState(nextTrial(X.i) >= 0 ? 'done' : 'finished');
     if (!hold) await saveZip(false);
@@ -983,6 +1048,7 @@
     let exp = null, su = null;
     try { exp = await readJSON(cfgFile); } catch (err) { setup(null, get, { errors: ['experiment.json を JSON として読めません：' + err.message] }); return; }
     try { su = setupFile ? await readJSON(setupFile) : null; } catch (err) { setup(null, get, { errors: ['setup.json を JSON として読めません：' + err.message] }); return; }
+    ({ exp, su } = E.normPaths(exp, su));   // ./a.mp4・sub\b.mp4 と書いた動画も、setup.json の videos と同じ名前で引く
     const res = E.check(exp, env(get), su);
     const forms = res.errors.length ? new Map() : await readForms(exp, get, res);
     const cfg = res.errors.length ? exp : E.merge(exp, su);
@@ -1013,10 +1079,13 @@
   $('expRefFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && X && X.state === 'align') setRef(f); });
 
   // 自動保存から再開してよいか：この実験・参加者・試行の保存データで、「開始」を押した後のもの（core/storage.js）。
+  // 完了の後は、画面の中のアンケートに答える前（survey_pending）だけ再開し、アンケートの画面に戻る。
   // やり直しの「開始」の前（前の回の task_start がログに残る）は再開せず、やり直しを当て直す
   const expResumable = s => {
     const m = s && s.meta && s.meta.experiment;
-    return !!X && !!m && m.name === X.cfg.name && m.participant === X.pid && m.trial === X.i && phase(s.log || []) === 'running';
+    if (!X || !m || m.name !== X.cfg.name || m.participant !== X.pid || m.trial !== X.i) return false;
+    const ph = phase(s.log || []);
+    return ph === 'running' || (ph === 'ended' && !!(loadProgress(X.pid)[X.i] || {}).survey_pending);
   };
   Object.assign(_, { expResumable, expOn: () => !!X, expBlocked: () => !!X && X.state !== 'running', expAligning: () => !!X && X.state === 'align', expState: () => (X ? X.state : null) });
 })();

@@ -134,8 +134,8 @@ try { var t = localStorage.getItem('ahann_theme'); if (t === 'light' || t === 'd
       </div>
     </div>
   </span>
-  <span class="rgWrap">
-    <button id="helpBtn" title="操作の説明">？</button>
+  <span class="rgWrap helpWrap">
+    <button id="helpBtn" title="操作の説明とキー操作の一覧">？</button>
     <div id="helpPanel" class="rgPanel right help" hidden>
       <div class="guideHead"><b>使い方</b><span class="muted">番号の吹き出しが各ボタンの説明です</span><button id="guideClose" type="button" title="閉じる（Esc）">×</button></div>
       <section class="guideSec gMode">
@@ -149,10 +149,12 @@ try { var t = localStorage.getItem('ahann_theme'); if (t === 'light' || t === 'd
           <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>前・次の区間へ</dd>
           <dt><kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd></dt><dd>0.1 秒移動</dd>
           <dt><kbd>,</kbd><kbd>.</kbd></dt><dd>1 フレーム移動（<kbd>Ctrl</kbd>+<kbd>←</kbd><kbd>→</kbd> でも）</dd>
-          <dt><kbd>V</kbd></dt><dd>視聴（値を変えずに通して見る）</dd>
-          <dt><kbd>B</kbd></dt><dd>記録のオン／オフ</dd>
-          <dt><kbd>C</kbd></dt><dd>今の時間で区切る（区切れる方式のとき）</dd>
-          <dt><kbd>H</kbd></dt><dd>発声の区間の表示</dd>
+          <dt data-k="review"><kbd>V</kbd></dt><dd data-k="review">視聴（値を変えずに通して見る）</dd>
+          <dt data-k="arm"><kbd>B</kbd></dt><dd data-k="arm">記録のオン／オフ</dd>
+          <dt data-k="cut"><kbd>C</kbd></dt><dd data-k="cut">今の時間で区切る（区切れる方式のとき）</dd>
+          <dt data-k="xl"><kbd>R</kbd></dt><dd data-k="xl">セルの区間を始めから終わりまで再生する（セルを選んでいるとき）</dd>
+          <dt data-k="xl"><kbd>Enter</kbd><kbd>Tab</kbd></dt><dd data-k="xl">次のセルへ（<kbd>Shift</kbd> で戻る。矢印キーでも動く）</dd>
+          <dt data-k="voiced"><kbd>H</kbd></dt><dd data-k="voiced">発声の区間の表示</dd>
           <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></dt><dd>取り消し／やり直し</dd>
           <dt><kbd>Esc</kbd></dt><dd>開いているパネルを閉じる</dd>
         </dl>

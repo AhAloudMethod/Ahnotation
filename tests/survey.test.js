@@ -142,6 +142,19 @@ const BADFORM = makeFolder('survey_bad', {
   check('ボタンの文言：label があればそれ、雛形は雛形の名前。画面の中だけなら「この画面に戻って」の案内を出さない',
     JSON.stringify(labels) === '["事後アンケートに答える","NASA-TLX（評定のみ） に答える"]' && !guide.includes('この画面に戻って') && !(await vis('#expNext')), JSON.stringify(labels));
 
+  // 答える前にページを読み込み直しても、同じ試行を選べばアンケートから続ける
+  await p.reload({ waitUntil: 'load' });
+  await p.setInputFiles('#expDir', GOOD);
+  await p.waitForSelector('#expGo');
+  const pend = await p.$$eval('#expFrom option', os => os.map(o => o.textContent));
+  check('答える前に読み込み直すと、その試行に（アンケート待ち）と出て、始める試行に選ばれる',
+    pend[0].includes('（アンケート待ち）') && (await p.$eval('#expFrom', s => s.value)) === '0', JSON.stringify(pend));
+  await p.click('#expGo');
+  await p.waitForFunction(() => AH._.expState() === 'done');
+  await p.waitForTimeout(300);
+  const back = await p.$$eval('.expSurvey', bs => bs.map(b => b.textContent));
+  check('アンケート待ちの試行を選ぶと、評価をやり直さずアンケートの画面に戻る', JSON.stringify(back) === JSON.stringify(labels) && !names().length, JSON.stringify(back));
+
   // 自作の定義：既定で必須・7 段階、欄に文字を打てる
   await p.click('#expSurvey');
   await p.waitForSelector('#ahSurvey .sd-question');

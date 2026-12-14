@@ -198,10 +198,25 @@
     addLog('curve_mark', { axis: done.join(''), value: 'off', detail: 'bin ' + s });
     _.refresh(); return true;
   }
+  // 変化の区間のセルに数字を打ったとき（modes/_shared.js の Excel の表・拡大の入力欄）：vals（{ 軸: 値 }）の軸を普通のセルにしてその値を置く。
+  // 変化の区間だった軸は曲線を取っておく（keep。セルの値は打った値）ので、値を変えずに「なぞって評価する」を押せば戻る。取り消しは 1 回
+  function setConst(s, vals) {
+    if (!on() || _.reviewing() || s < 0 || s >= nSec() || _.novoiceLocked(s)) return false;
+    const axs = Object.keys(vals), cv = axs.filter(ax => isCurve(ax, s)); if (!cv.length) return false;
+    // 直す前の値：入れた変化の区間は curve（修正として数える）、入れていない変化の区間は空欄と同じ -
+    const prev = axs.map(ax => (isCurve(ax, s) ? (info(ax, s) || {}).entered ? 'curve' : '-' : S.data.cells[ax][s] ?? '-')).join('/');
+    const before = snapshot();
+    for (const ax of cv) { keep(ax, s, vals[ax]); trim(ax, binStart(s), _.binEnd(s)); }
+    for (const ax of axs) S.data.cells[ax][s] = vals[ax];
+    pushUndo(before);
+    addLog('curve_mark', { axis: cv.join(''), value: 'off', detail: 'bin ' + s + ' by=digit' });
+    addLog('cell_input', { axis: axs.join(''), value: axs.map(ax => vals[ax] ?? '').join('/'), detail: 'bin ' + s + ' (' + _.secLabel(s) + ') prev=' + prev });
+    _.refresh(); return true;
+  }
   // グラフで自由に描くとき（core/timeline.js）：押した所が変化の区間なら系列を描く。描くのは変化の区間のフレームだけで、
   // テンプレートで入れた区間も、なぞった軸のなぞった範囲は描き直す（形の記録は描き終えたときに外す。core/timeline.js）
   const seriesAt = (ax, t) => { const s = secOf(t); return s >= 0 && isCurve(ax, s); };
   const isTemplate = (ax, t) => { const s = secOf(t); return s >= 0 && isCurve(ax, s) && !!record(ax, s); };
 
-  Object.assign(_, { curveIsTemplate: isTemplate, curveIsZero: isZero, curveIsCurve: isCurve, curveSeriesAt: seriesAt, curveMark: mark, curveUnmark: unmark, curveSplitAt: splitAt, curveNoVoice: noVoice, curveOn: on, curveInfo: info, curveTrim: trim, curveFrames: frames, curveDown: down, curveMove: move, curveUp: up, curveReshape: reshape, curveDragging: () => (drag ? drag.axis : null) });
+  Object.assign(_, { curveIsTemplate: isTemplate, curveIsZero: isZero, curveIsCurve: isCurve, curveSeriesAt: seriesAt, curveMark: mark, curveUnmark: unmark, curveSetConst: setConst, curveSplitAt: splitAt, curveNoVoice: noVoice, curveOn: on, curveInfo: info, curveTrim: trim, curveFrames: frames, curveDown: down, curveMove: move, curveUp: up, curveReshape: reshape, curveDragging: () => (drag ? drag.axis : null) });
 })();
