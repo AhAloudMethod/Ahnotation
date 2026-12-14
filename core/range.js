@@ -190,6 +190,36 @@
     if (e[e.length - 1] <= e[0]) { hint('終了は開始より後にしてください'); syncRangeUI(); return; }
     setEdges(e);
   }
+  // 終了だけを動かす（実験モードの録画の試行で、開始の後に実験者が合わせ直す．core/experiment.js）。入れた値は区間の番号のまま残す。
+  // 延ばすときは元の終了を区切りにして、延ばした部分を空の区間にする（step 秒ごと．step が無ければ 1 つの区間）。元の最後の区間の値は引き継がない。
+  // 縮めるときは新しい終了より後ろの区間と、その値・形の記録を消す。dry なら変えずに、消える値の数を返す。
+  // 列の表記がカウントダウンなら、延ばしたときに元の終了を表記の 0（labelZero）に残し、参加者が見ていた列見出しを変えない
+  function changeEnd(end, step, dry) {
+    const e = edgesNow(), end0 = e[e.length - 1], tol = tailTol();
+    end = r4(end);
+    if (Math.abs(end - end0) <= tol) return 0;
+    const more = {};
+    if (end > end0) {
+      if (dry) return 0;
+      if (step > 0) for (let t = end0 + step; t < end - tol; t += step) e.push(r4(t));
+      e.push(end);
+      if (RG().label !== 'elapsed' && zeroAt() == null) more.labelZero = end0;
+    } else {
+      while (e.length > 2 && e[e.length - 2] >= end - tol) e.pop();
+      e[e.length - 1] = end;
+      const n = e.length - 1, d = S.data;
+      const full = x => x != null && x !== '';
+      const lost = !d ? 0 : ['v', 'a'].reduce((k, ax) => k + (d.cells[ax] || []).slice(n).filter(full).length, 0) + (d.items || []).slice(n).filter(Boolean).length;
+      if (dry) return lost;
+      if (d) {
+        for (const ax of ['v', 'a']) if (d.cells[ax] && d.cells[ax].length > n) d.cells[ax].length = n;
+        if (d.items && d.items.length > n) d.items.length = n;
+        if (d.shapes) for (const ax of ['v', 'a']) _.curveTrim(ax, end, Infinity);
+      }
+    }
+    setRange({ edges: e, start: e[0], target: end, count: e.length - 1, ...more });
+    return 0;
+  }
   // 区切りを等間隔（bin 秒ごと）にする。開始と終了は渡さなければ今のまま（Excel の区切り「1秒固定」で使う）。
   // 実験モードの「1秒固定」の試行は setup.json の開始・終了と、列の表記などの項目（more）を渡す（core/experiment.js）
   function uniformRange(bin = 1, start = binStart(0), end = rangeEnd(), more = {}) {
@@ -212,5 +242,5 @@
     setEdges([e0[0], ...inner, e0[e0.length - 1]]); addLog('range_cut', { value: 'list', detail: inner.join(' ') }); e.target.blur();
   }));
 
-  Object.assign(_, { uniformRange, nowT, countFor, addCut, delCut, moveCut, cutEdges: edgesNow, setCutEdges: setEdges, loadRange, storeRange, saveRange, setRange, setEnd, defaultRange, RG, nSec, binStart, binEnd, rangeEnd, rangeEndOf, binAt, curSec, inputSec, inRange, secLabel, rangeSig, syncRangeUI });
+  Object.assign(_, { uniformRange, changeEnd, nowT, countFor, addCut, delCut, moveCut, cutEdges: edgesNow, setCutEdges: setEdges, loadRange, storeRange, saveRange, setRange, setEnd, defaultRange, RG, nSec, binStart, binEnd, rangeEnd, rangeEndOf, binAt, curSec, inputSec, inRange, secLabel, rangeSig, syncRangeUI });
 })();

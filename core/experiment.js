@@ -414,7 +414,15 @@
       logTrial(X.range);
     }
     const ps = passList(), pa = ps ? passAt(S.log) : null;
-    setState(ph === 'ended' ? (nextTrial(i) >= 0 ? 'done' : 'finished') : ph === 'running' ? (pa && pa.waiting ? 'pass' : 'running') : 'ready');
+    const st = ph === 'ended' ? (nextTrial(i) >= 0 ? 'done' : 'finished') : ph === 'running' ? (pa && pa.waiting ? 'pass' : 'running') : 'ready';
+    // 録画の試行を開始の後に再開したときは、続ける前に実験者が評価区間の終了を合わせ直せる覆いを出す
+    if (t.record && ph === 'running') { X.resumeTo = st; setState('resume'); return; }
+    setState(st);
+  }
+  function resume() {
+    if (!X || X.state !== 'resume') return;
+    const st = X.resumeTo || 'running'; X.resumeTo = null;
+    setState(st);
   }
   function logTrial(range) {
     const t = X.trials[X.i];
@@ -437,6 +445,7 @@
   }
   // 区間合わせ：合わせている区間を評価グラフに 1 区間として出し、実験者用の帯を作り直す
   function showAlign(msg) {
+    if (X.align.endOnly) { showAlignEnd(msg); return; }
     const { start, end } = X.align;
     if (start < end) _.setRange({ edges: [start, end], start, target: end, count: 1, bin: X.range.bin || 1, label: X.range.label || 'countdown' });
     const f3 = x => x.toFixed(3);
@@ -473,6 +482,45 @@
     X.align = rec.start != null && rec.end != null ? { start: rec.start, end: rec.end } : { start: 0, end: S.meta.duration };
     addLog('exp_realign', { value: X.i + 1 });
     setState('align'); showAlign();
+  }
+  // 開始の後に再開したとき：評価区間の終了だけを合わせ直す（プレイの後の感情の変化も評価したいとき）。開始は動かさない。
+  // 区間の値は区間の番号のまま残し、延ばした部分は空の区間になる（core/range.js の changeEnd）。評価グラフは今の区間のまま出す
+  function realignEnd() {
+    if (!X || X.state !== 'resume') return;
+    if (!video.paused) video.pause();
+    const end = _.rangeEnd();
+    X.align = { endOnly: true, start: _.binStart(0), end, end0: end };
+    setState('align'); showAlign();
+  }
+  // 1秒固定は延ばした部分も 1 秒ごと、事前設定の区切りは区間の長さごと、自分で区切るときは 1 つの区間にする
+  const endStep = () => (_.M && _.M.cutsMode && _.M.cutsMode() === 'sec1' ? 1 : _.M && _.M.selfCuts && _.M.selfCuts() ? 0 : (_.RG().bin || 1));
+  function showAlignEnd(msg) {
+    const { start, end, end0 } = X.align, D = S.meta.duration, f3 = x => x.toFixed(3);
+    $('expAlign').innerHTML = `<b>評価区間の終了を合わせ直す（実験者）</b><span>${esc(X.file.name)}</span>`
+      + `<span>開始 ${f3(start)} 秒（固定）〜 終了 ${f3(end)} 秒（今は ${f3(end0)} 秒．動画 ${f3(D)} 秒）</span>`
+      + '<span>延ばした部分は空の区間になります。入れた値はそのまま残ります。</span>'
+      + '<span class="expBtns"><button id="expRecEnd" type="button">今の時間を終了にする</button><button id="expRecFit" type="button">動画の最後にする</button></span>'
+      + '<span class="expBtns"><button id="expRecBack" type="button">合わせ直さずに戻る</button><button id="expRecGo" type="button" class="expDone">参加者に渡す</button></span>'
+      + (msg ? `<span class="expMiss">${esc(msg)}</span>` : '');
+    const bind = (id, fn) => $(id).addEventListener('click', e => { e.currentTarget.blur(); fn(); });
+    bind('expRecEnd', () => { X.align.end = _.frameStart(video.currentTime); showAlign(); });
+    bind('expRecFit', () => { X.align.end = D; showAlign(); });
+    const back = () => { if (!video.paused) video.pause(); X.align = null; setState('resume'); };
+    bind('expRecBack', back);
+    bind('expRecGo', () => {
+      const a = X.align, end = Math.min(a.end, D);
+      if (!(end > a.start)) { showAlign('終了が開始より前です。合わせ直してください'); return; }
+      const lost = _.changeEnd(end, endStep(), true);
+      if (lost && !confirm(`終了を縮めると、区間の外に出る ${lost} 個の値が消えます。縮めますか？`)) return;
+      _.changeEnd(end, endStep());
+      const rec = S.meta.experiment.record || {}, to = +_.rangeEnd().toFixed(4);
+      addLog('exp_realign_end', { value: X.i + 1, detail: JSON.stringify({ from: a.end0, to, lost }) });
+      S.meta.experiment.record = { ...rec, end: to };
+      const prev = loadRec(X.i); if (prev) saveRec(X.i, { ...prev, end: to });
+      S.undo = []; S.redo = [];   // 参加者が Ctrl+Z で前の区間に戻さないように
+      _.autosave();
+      back();
+    });
   }
   // 録画の試行の基準音声の録画（null なら評価する録画の最初の声）。参加者ごとに進行に残し、中断の後に選び直す案内に使う
   function setRef(f) {
@@ -578,6 +626,11 @@
         if (document.body.classList.contains('vwin')) _.closeVideoWindow(); else _.openVideoWindow();
         b.textContent = vwLabel();
       });
+    } else if (st === 'resume') {
+      cover(head + '<p>中断したところから続けます。準備ができたら「続ける」を押してください。</p><button id="expResume" type="button" class="expMain">続ける</button>'
+        + '<p class="expRealign"><button id="expRealignEnd" type="button">評価区間の終了を合わせ直す（実験者の方へ）</button></p>');
+      $('expResume').addEventListener('click', resume);   // 開始と同じく，フォーカスは置かない
+      $('expRealignEnd').addEventListener('click', e => { e.currentTarget.blur(); realignEnd(); });
     } else if (st === 'pass') {
       const cur = axName(ps[pn]), prev = axName(ps[pn - 1]);
       cover(head + `<h2>次は${esc(cur)}を評価します</h2><p>${esc(prev)}の評価は終わりました。同じ動画を最初から見ながら、今度は${esc(cur)}を評価します。</p>`

@@ -636,9 +636,47 @@ const BAD = makeFolder('exp_bad', {
   await p.setInputFiles('#expRecFile', path.join(TAKES, 'other.mp4')); await p.waitForTimeout(300);
   check('違う録画を選ぶと確かめ、キャンセルなら選び直しのまま', (await state()) === 'pick' && dialogs.slice(nd3).some(m => m.includes('take.mp4') && m.includes('other.mp4')), JSON.stringify(dialogs.slice(nd3)));
   await p.setInputFiles('#expRecFile', path.join(TAKES, 'take.mp4'));
-  await p.waitForFunction(() => AH._.expState() === 'running');
+  await p.waitForFunction(() => AH._.expState() === 'resume');
   const rs2 = await p.evaluate(() => ({ n: AH.nSec(), s0: AH.binStart(0), restore: AH.S.log.some(l => l.type === 'restore'), key: localStorage.getItem('ahann4:excel:R01:rec1') != null }));
   check('同じ録画を選ぶと、自動保存（キーは試行の番号）から合わせた区間のまま再開する', rs2.restore && rs2.n === 5 && Math.abs(rs2.s0 - 2) < 0.02 && rs2.key, JSON.stringify(rs2));
+  check('開始の後に再開した録画の試行は、「続ける」と「評価区間の終了を合わせ直す」の覆いを出す', (await vis('#expResume')) && (await vis('#expRealignEnd')) && !(await vis('#expStart')));
+  // 開始の後に中断した録画の試行：実験者が評価区間の終了だけを合わせ直す（区間の値は番号のまま残す）
+  await p.evaluate(() => { AH.setCell('v', 0, 3); AH.setCell('v', 4, 7); });
+  await p.click('#expRealignEnd');
+  await p.waitForFunction(() => AH._.expState() === 'align');
+  const re0 = await p.evaluate(() => ({ n: AH.nSec(), txt: document.getElementById('expAlign').textContent, start: !!document.getElementById('expRecStart'), repick: !!document.getElementById('expRecRepick') }));
+  check('終了を合わせ直す画面は、開始と選び直しのボタンを出さず、今の区間（区切り）のまま出す', (await alignShown()) && re0.n === 5 && !re0.start && !re0.repick && re0.txt.includes('固定'), JSON.stringify(re0));
+  await p.click('#expRecFit'); await p.click('#expRecGo');
+  await p.waitForFunction(() => AH._.expState() === 'resume');
+  const re1 = await p.evaluate(() => ({ e: AH.S.meta.range.edges, dur: AH.S.meta.duration, v: AH.S.data.cells.v.slice(0, 6), z: AH.S.meta.range.labelZero, lab4: AH._.secLabel(4), lab5: AH._.secLabel(5),
+    rec: AH.S.meta.experiment.record.end, prog: JSON.parse(localStorage.getItem('ahann_exp:rectest:R01')).rec[0].end, log: AH.S.log.filter(l => l.type === 'exp_realign_end').map(l => JSON.parse(l.detail)), undo: AH.S.undo.length }));
+  check('終了を動画の最後（12 秒）まで延ばすと、元の終了（10.5 秒）を区切りにして、延ばした部分を空の区間にする', re1.e.join() === '2,4,6,8,10,10.5,12' && Math.abs(re1.dur - 12) < 0.01
+    && re1.v[0] === 3 && re1.v[4] === 7 && (re1.v[5] == null || re1.v[5] === ''), JSON.stringify(re1));
+  check('延ばしても列見出しは変えず（元の終了を表記の 0 にする）、延ばした列は - を付ける', re1.z === 10.5 && re1.lab4.startsWith('0:00') && re1.lab5.startsWith('-'), JSON.stringify(re1));
+  check('延ばした終了を meta.experiment.record と進行に残し、操作ログに exp_realign_end を残し、取り消しの履歴を消す', Math.abs(re1.rec - re1.dur) < 0.01 && Math.abs(re1.prog - re1.dur) < 0.01
+    && re1.log.length === 1 && re1.log[0].from === 10.5 && re1.log[0].lost === 0 && re1.undo === 0, JSON.stringify(re1));
+  // 縮めると、区間の外に出る値の数を示して確かめる（キャンセルならそのまま）
+  await p.click('#expRealignEnd'); await p.waitForFunction(() => AH._.expState() === 'align');
+  await seek(9); await p.click('#expRecEnd');
+  const nd5 = dialogs.length; dismiss = true;
+  await p.click('#expRecGo'); await p.waitForTimeout(150);
+  check('縮めて値が消えるときは、消える数を示して確かめ、キャンセルなら何も変えない', (await state()) === 'align' && dialogs.slice(nd5).some(m => m.includes('1 個')) && (await p.evaluate(() => AH.nSec())) > 5, JSON.stringify(dialogs.slice(nd5)));
+  await p.click('#expRecGo');
+  await p.waitForFunction(() => AH._.expState() === 'resume');
+  const re2 = await p.evaluate(() => ({ e: AH.S.meta.range.edges, v: AH.S.data.cells.v.slice(), lost: JSON.parse(AH.S.log.filter(l => l.type === 'exp_realign_end').pop().detail).lost }));
+  check('縮めると、新しい終了より後ろの区間とその値を消す', re2.e.join() === '2,4,6,8,9' && re2.v.length <= 4 && re2.v[0] === 3 && re2.lost === 1, JSON.stringify(re2));
+  // 「合わせ直さずに戻る」は何も変えない。終了を 10.5 秒に戻して続ける
+  await p.click('#expRealignEnd'); await p.waitForFunction(() => AH._.expState() === 'align');
+  await seek(12); await p.click('#expRecEnd'); await p.click('#expRecBack');
+  await p.waitForFunction(() => AH._.expState() === 'resume');
+  check('「合わせ直さずに戻る」は区間を変えない', Math.abs((await p.evaluate(() => AH._.rangeEnd())) - 9) < 0.01);
+  await p.click('#expRealignEnd'); await p.waitForFunction(() => AH._.expState() === 'align');
+  await seek(10.5); await p.click('#expRecEnd'); await p.click('#expRecGo');
+  await p.waitForFunction(() => AH._.expState() === 'resume');
+  await p.click('#expResume');
+  await p.waitForFunction(() => AH._.expState() === 'running');
+  const re3 = await p.evaluate(() => ({ e: AH.S.meta.range.edges, timer: !document.getElementById('expTimer').hidden }));
+  check('「続ける」で評価に戻る', re3.e.join() === '2,4,6,8,9,10.5' && re3.timer, JSON.stringify(re3));
   await clickDone(p);
   await p.waitForFunction(() => AH._.expState() === 'done');
   await p.waitForTimeout(500);
