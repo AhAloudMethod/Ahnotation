@@ -428,8 +428,8 @@
       const v = x === '' ? null : +x.replace(/\.$/, '');
       AH.setCellDraft(v === null || (/^(0|[1-9](\.\d?)?)$/.test(x) && v <= 9) ? { ax, s, v } : null);
     };
+    let byDigit = null;   // セルの外の数字キーで値を入れ、まだ確定していない小数のセル
     function bindReal(inp, ax, s) {
-      inp.addEventListener('blur', () => AH.setCellDraft(null));
       inp.addEventListener('input', () => {
         const x = half(inp.value); if (x !== inp.value) inp.value = x;
         if (!/^\d*\.?\d*$/.test(x)) { AH.setCellDraft(null); bad(inp, ax, s); return; }
@@ -441,14 +441,17 @@
           AH.setCellDraft(null); inp.value = v; put(ax, s, v);
         } else if (/^0\d$/.test(x)) { AH.setCellDraft(null); bad(inp, ax, s); }   // 0 は発声なしだけ（0.5 などは入らない）
       });
-      inp.addEventListener('change', () => {
-        AH.setCellDraft(null);
+      const commit = () => {
+        byDigit = null; AH.setCellDraft(null);
         const x = half(inp.value).trim();
         if (x === '') { AH.setCell(ax, s, null, 'clear'); return; }
         const v = +x;
         if (/^\d*\.?\d+$|^\d+\.$/.test(x) && (v === 0 || (v >= 1 && v <= 9))) { const r = Math.round(v * 10) / 10; put(ax, s, r); inp.value = r; }
         else bad(inp, ax, s);
-      });
+      };
+      inp.addEventListener('change', commit);
+      // スクリプトで入れた値ではブラウザが change を出さないので、セルの外の数字キーで入れた値は離れるときに確定する
+      inp.addEventListener('blur', () => { if (byDigit === inp) commit(); else AH.setCellDraft(null); });
     }
     function build() {
       // 区切りを変えると表を作り直す。セルに入れている途中なら、同じ軸・番号のセルにフォーカスを戻す（C キーで区切ったときなど）
@@ -541,7 +544,7 @@
       const s = AH.inputSec(); if (s == null) return true;   // 評価区間の外（案内を出す）
       const inp = grid.querySelector(`input[data-ax="${lastAx}"][data-s="${s}"]`);
       if (!inp || inp.readOnly) return true;   // 発声なしの固定の列
-      focusBy(inp, 'digit'); inp.value = m[1]; inp.dispatchEvent(new Event('input'));
+      focusBy(inp, 'digit'); inp.value = m[1]; if (real) byDigit = inp; inp.dispatchEvent(new Event('input'));
       return true;
     };
     return update;

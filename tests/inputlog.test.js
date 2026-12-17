@@ -73,6 +73,27 @@ const check = (name, ok, detail = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${
     await p.close();
   }
 
+  // ---- 2c. 小数のセル：セルの外の数字キーで入れた値も，セルから離れたら確定する（スクリプトで入れた値ではブラウザが change を出さない）
+  for (const [name, opts] of [['小数', { values: 'real' }], ['小数・区間内で変化・自分で区切る（実験3）', { values: 'real', curve: 'on', curveInput: 'draw', cuts: 'self' }]]) {
+    const p = await open(opts);
+    if (opts.cuts) { await p.evaluate(() => { for (const t of [1, 2, 3, 4]) AH._.addCut(t); }); await p.waitForTimeout(150); }
+    const outside = async (s, ...keys) => {
+      await p.evaluate(s => { document.activeElement.blur(); AH.seekTo(AH.binStart(s) + 0.001); }, s);
+      await p.waitForFunction(s => AH.curSec() === s && !AH._.video.seeking, s); await p.waitForTimeout(80);   // 遅いマシンではシークが固定の待ち時間に間に合わない
+      for (const k of keys) { await p.keyboard.press(k); await p.waitForTimeout(80); }
+    };
+    await outside(0, 'Digit6', 'Escape');
+    await outside(1, 'Digit4', 'Enter');
+    await p.keyboard.press('Escape');
+    await p.focus('input[data-ax=v][data-s="0"]'); await p.keyboard.press('Escape');   // 入れる行を快度に戻す
+    await outside(2, 'Digit5', 'Digit3', 'Escape');
+    await outside(3, 'Digit7', 'Backspace', 'Escape');
+    const { v, a } = await p.evaluate(() => ({ v: [0, 1, 2, 3].map(s => AH.S.data.cells.v[s] ?? null), a: { ...AH.S.data.cells.a } }));
+    const n = (await logs(p, 'cell_input')).length;
+    check(`${name}：セルの外の数字キーで入れた値が Esc・Enter で確定し，消せば空欄のまま，記録は 1 回ずつ`, JSON.stringify(v) === '[6,4,5.3,null]' && n === 3, JSON.stringify({ v, a, n, focus: (await logs(p, 'cell_focus')).map(e => e.axis + ' ' + e.detail) }));
+    await p.close();
+  }
+
   // グラフの座標：時刻 t・値 v（lane は v か a）の画面上の位置（tests/curve.test.js と同じ計算）
   const graph = async p => {
     const g = await p.evaluate(() => { const c = document.getElementById('tl'), r = c.getBoundingClientRect(); return { x: r.left, y: r.top, w: c.clientWidth, h: c.clientHeight, D: AH.S.meta.duration }; });
