@@ -732,8 +732,9 @@
   async function complete() {
     if (!X || X.state !== 'running') return;
     // 全部の区間に値を入れるまで完了させない（実験3 で無音の区間や短い区間を空けたまま完了した評価者がいた）．
-    // 押した記録を操作ログに残し，最初の空の区間へ移る
-    const empty = emptyBins();
+    // 押した記録を操作ログに残し，最初の空の区間へ移る．
+    // お手本（動画ファイルを使う練習）は操作を見せるためのものなので止めない．録画の練習は本番と同じに止める
+    const t = X.trials[X.i], empty = t.practice && !t.record ? [] : emptyBins();
     if (empty.length) {
       addLog('done_blocked', { value: empty.length, detail: 'bins ' + empty.join(',') });
       const shown = empty.slice(0, 8).map(_.secLabel).join('、') + (empty.length > 8 ? ' など' : '');

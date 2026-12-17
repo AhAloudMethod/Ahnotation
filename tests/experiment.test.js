@@ -561,7 +561,13 @@ const BAD = makeFolder('exp_bad', {
   await p.evaluate(() => { AH.setCell('v', 0, 7); AH._.autosave(); });
   const pr1 = await p.evaluate(() => ({ key: AH.S.meta.save_key, n: AH.nSec(), saved: localStorage.getItem('ahann4:custom:P07:prac1') != null }));
   check('1 つ目の練習（1秒固定）：自動保存のキーは試行の番号（prac1）', pr1.key === 'prac1' && pr1.n === 12 && pr1.saved, JSON.stringify(pr1));
-  await clickDone(p);
+  // お手本（動画ファイルを使う練習）は、空の区間が残っていても知らせを出さずに完了できる
+  const ndP = dialogs.length;
+  await p.click('#expDoneBtn'); await p.waitForTimeout(300);
+  const prDone = await p.evaluate(() => ({ st: AH._.expState(), blocked: AH.S.log.some(l => l.type === 'done_blocked') }));
+  check('動画ファイルを使う練習は、空の区間があっても知らせを出さずに完了できる', prDone.st === 'done' && !prDone.blocked && !dialogs.slice(ndP).some(m => m.includes('値を入れていない区間')),
+    JSON.stringify({ prDone, d: dialogs.slice(ndP) }));
+  if (prDone.st !== 'done') await clickDone(p);
   await p.waitForFunction(() => AH._.expState() === 'done');
   await p.click('#expNext');
   await p.waitForFunction(() => AH._.expState() === 'ready' && AH.S.meta.save_key === 'prac2');
